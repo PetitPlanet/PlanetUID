@@ -99,8 +99,8 @@ def _draw_stat_card(img: Image.Image, draw: ImageDraw.ImageDraw, x: int, y: int,
     max_w = CARD_W - CARD_PAD * 2
     label_font = core_font(15, 460)
     value_font = core_font(30, 640)
-    draw.text((x + CARD_PAD, y + 44), clip(draw, label, label_font, max_w), INK_SOFT, label_font, "lm")
-    draw.text((x + CARD_PAD, y + 82), clip(draw, value, value_font, max_w), INK, value_font, "lm")
+    draw.text((x + CARD_PAD, y + 36), clip(draw, label, label_font, max_w), INK_SOFT, label_font, "lm")
+    draw.text((x + CARD_PAD, y + 74), clip(draw, value, value_font, max_w), INK, value_font, "lm")
 
 
 def _draw_npc_card(
