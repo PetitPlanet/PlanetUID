@@ -1,8 +1,13 @@
-# 🦊 适用于早柚核心的星布谷地插件 (PlanetUID)
+# PlanetUID
+
+<p align="center">
+  <a href="https://github.com/xiowo/PlanetUID"><img src="./ICON.png" width="256" height="256" alt="PlanetUID"></a>
+<h1 align = "center">PlanetUID</h1>
+
+> ✨居谷地，见繁星。
 
 这是一个适用于 [早柚核心](https://github.com/Genshin-bots/gsuid_core) 的星布谷地插件。
 
-> ✨居谷地，见繁星。
 
 ## 🛠️ 安装
 
@@ -13,7 +18,7 @@
    ```
 
    ```bash
-   git clone https://github.com/xiowo/PlanetUID.git PlanetUID
+   git clone https://github.com/xiowo/PlanetUID.git
    ```
 
 
