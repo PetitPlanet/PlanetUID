@@ -53,6 +53,14 @@
     "desc": "信息查询",
     "data": [
       {
+        "name": "卡片",
+        "desc": "查看角色、友邻与万象收藏",
+        "eg": "",
+        "need_ck": true,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
         "name": "兑换码",
         "desc": "查看当前有效的兑换码",
         "eg": "",
