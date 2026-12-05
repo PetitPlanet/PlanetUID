@@ -1,0 +1,65 @@
+{
+  "基础服务": {
+    "desc": "常用入口",
+    "data": [
+      {
+        "name": "绑定uid",
+        "desc": "绑定你的 UID，可绑定多个",
+        "eg": "绑定uid 123456",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "切换uid",
+        "desc": "切换当前使用的 UID",
+        "eg": "切换uid 123456",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "删除uid",
+        "desc": "解绑已绑定的 UID",
+        "eg": "删除uid 123456",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "签到服务": {
+    "desc": "每日奖励",
+    "data": [
+      {
+        "name": "签到",
+        "desc": "每日签到领取奖励",
+        "eg": "",
+        "need_ck": true,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "开启自动签到",
+        "desc": "每晚定时自动签到",
+        "eg": "",
+        "need_ck": true,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "查询服务": {
+    "desc": "信息查询",
+    "data": [
+      {
+        "name": "兑换码",
+        "desc": "查看当前有效的兑换码",
+        "eg": "",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  }
+}
