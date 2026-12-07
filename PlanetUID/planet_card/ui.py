@@ -17,9 +17,8 @@ PAD = 34
 DESIGN = 750
 SCALE = W / DESIGN
 
-FOOTER_H = 190
-FOOTER_SQUASH = 0.55
-FOOTER_STRETCH = 1.5
+FOOTER_H = 150
+FOOTER_TEXT_DROP = 8
 PAGE_TOP_H = 800
 PAGE_TILE_H = 929
 BOTTOM_PAD = 16
@@ -111,9 +110,12 @@ def page_background(height: int, top_bg: Image.Image | None = None) -> Image.Ima
 @lru_cache(maxsize=None)
 def footer_image() -> Image.Image:
     source = texture("footer.png")
-    width = round(W * FOOTER_STRETCH)
-    height = round(source.height * width / source.width * FOOTER_SQUASH)
-    return fit(source, width, height).crop((0, 0, W, FOOTER_H))
+    height = round(source.height * W / source.width)
+    if height < FOOTER_H:
+        width = round(source.width * FOOTER_H / source.height)
+        left = (width - W) // 2
+        return fit(source, width, FOOTER_H).crop((left, 0, left + W, FOOTER_H))
+    return fit(source, W, height).crop((0, 0, W, FOOTER_H))
 
 
 @lru_cache(maxsize=None)
@@ -224,18 +226,19 @@ def draw_brand(img: Image.Image, draw: ImageDraw.ImageDraw) -> None:
 
 def draw_footer(img: Image.Image, draw: ImageDraw.ImageDraw, top: int) -> None:
     img.alpha_composite(footer_image(), (0, top))
-    img.alpha_composite(star(26, 120), (212, top + 106))
-    img.alpha_composite(star(16, 90), (766, top + 132))
+    center = top + FOOTER_H / 2 + FOOTER_TEXT_DROP
+    img.alpha_composite(star(26, 120), (212, round(center - 24)))
+    img.alpha_composite(star(16, 90), (766, round(center + 2)))
 
     draw.text(
-        (W / 2, top + 112),
+        (W / 2, center - 18),
         "PlanetUID  ·  居谷地，见繁星",
         (226, 210, 186),
         core_font(24, 560),
         "mm",
     )
     draw.text(
-        (W / 2, top + 148),
+        (W / 2, center + 18),
         "POWERED BY GSCORE & MORTALCAT",
         (168, 148, 124),
         core_font(13, 500),
