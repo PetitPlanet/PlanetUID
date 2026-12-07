@@ -10,6 +10,8 @@ from gsuid_core.utils.sign.sign import sign_in
 from gsuid_core.utils.error_reply import CK_HINT
 from gsuid_core.utils.database.models import GsUser
 
+from .draw import draw_sign_card
+from .award import fetch_sign_card
 from ..utils.bind import select_default_uid
 from ..utils.const import GAME_KEY, BIND_HINT, GAME_NAME
 from ..utils.planet_config import (
@@ -39,7 +41,16 @@ async def planet_sign_in(bot: Bot, ev: Event) -> None:
         return
 
     logger.info(f"[{GAME_NAME}] [签到] 用户: {ev.user_id} UID: {uid}")
-    await bot.send(await sign_in(uid, GAME_KEY))
+    text = await sign_in(uid, GAME_KEY)
+    image = None
+    if text.startswith("✅"):
+        try:
+            card = await fetch_sign_card(uid, GAME_KEY, "今日已签到" in text)
+            if card is not None:
+                image = await draw_sign_card(card)
+        except Exception as exc:
+            logger.warning(f"[{GAME_NAME}] [签到] 结果卡绘制失败: {exc}")
+    await bot.send(image if image is not None else text)
 
 
 @sv_planet_sign_config.on_fullmatch(("开启自动签到", "关闭自动签到"), block=True)
