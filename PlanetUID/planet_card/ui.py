@@ -258,7 +258,7 @@ def draw_footer(img: Image.Image, draw: ImageDraw.ImageDraw, top: int) -> None:
     )
     draw.text(
         (W / 2, center + 18),
-        "POWERED BY GSCORE & MORTALCAT",
+        "POWERED BY GSCORE",
         (168, 148, 124),
         core_font(13, 500),
         "mm",
