@@ -21,6 +21,11 @@
    git clone https://github.com/xiowo/PlanetUID.git
    ```
 
+也可以向机器人发送：
+
+```text
+core安装插件PlanetUID
+```
 
 推一推我的机器人：[奥陌陌](https://bot.q.qq.com/s/ucnDzpw1Hy)
 
