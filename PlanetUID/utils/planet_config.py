@@ -1,7 +1,7 @@
 from gsuid_core.utils.plugins_config.models import (
     GSC,
     GsBoolConfig,
-    GsListStrConfig,
+    GsTimeRConfig,
 )
 from gsuid_core.utils.plugins_config.gs_config import StringConfig
 
@@ -10,10 +10,10 @@ from .resource.RESOURCE_PATH import CONFIG_PATH
 SIGN_TASK_NAME = "[星布谷地] 自动签到"
 
 CONFIG_DEFAULT: dict[str, GSC] = {
-    "SignTime": GsListStrConfig(
-        "每晚签到时间",
-        "每晚自动签到的时间设置（时，分），修改后需重启生效",
-        ["1", "23"],
+    "SignTime": GsTimeRConfig(
+        title="每晚签到时间",
+        desc="每晚自动签到的时间（时、分），修改后需重启生效",
+        data=(1, 23),
     ),
     "SchedSignin": GsBoolConfig(
         "定时签到",
@@ -30,17 +30,14 @@ CONFIG_DEFAULT: dict[str, GSC] = {
 PLANET_CONFIG = StringConfig("PlanetUID", CONFIG_PATH, CONFIG_DEFAULT)
 
 
-def _clock_part(value: str, fallback: int) -> int:
-    return int(value) if value.isdigit() else fallback
-
-
 def _sign_time() -> tuple[int, int]:
     data = PLANET_CONFIG.get_config("SignTime").data
-    if not data:
+    if not isinstance(data, (tuple, list)) or len(data) < 2:
         return 0, 59
-    hour = _clock_part(data[0], 0)
-    minute = _clock_part(data[1], 59) if len(data) > 1 else 59
-    if hour > 23 or minute > 59:
+    hour, minute = data[0], data[1]
+    if not isinstance(hour, int) or not isinstance(minute, int):
+        return 0, 59
+    if not 0 <= hour <= 23 or not 0 <= minute <= 59:
         return 0, 59
     return hour, minute
 
