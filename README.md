@@ -26,4 +26,4 @@
 
 ## 📄 License
 
-MIT License
+[GPLv3 License](./LICENSE)

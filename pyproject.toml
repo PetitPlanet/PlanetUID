@@ -1,5 +1,5 @@
 [project]
 name = "planetuid"
-version = "0.1.0"
+version = "0.1.1"
 description = "一个适用于早柚核心星布谷地插件！"
 requires-python = ">=3.11"

@@ -69,5 +69,18 @@
         "need_admin": false
       }
     ]
+  },
+  "个人服务": {
+    "desc": "我的记录",
+    "data": [
+      {
+        "name": "签到记录",
+        "desc": "查看本月签到日历与奖励",
+        "eg": "",
+        "need_ck": true,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
   }
 }

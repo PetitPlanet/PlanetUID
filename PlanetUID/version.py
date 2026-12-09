@@ -1,1 +1,1 @@
-PlanetUID_version = "0.1.0"
+PlanetUID_version = "0.1.1"

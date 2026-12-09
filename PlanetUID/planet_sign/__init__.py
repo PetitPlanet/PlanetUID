@@ -7,12 +7,16 @@ from gsuid_core.logger import logger
 from gsuid_core.models import Event
 from gsuid_core.subscribe import gs_subscribe
 from gsuid_core.utils.sign.sign import sign_in
+from gsuid_core.utils.api.mys_api import mys_api
 from gsuid_core.utils.error_reply import CK_HINT
 from gsuid_core.utils.database.models import GsUser
 
 from .draw import draw_sign_card
 from .award import fetch_sign_card
+from .record import SignRecord, fetch_sign_records
+from .draw_record import draw_sign_records
 from ..utils.bind import select_default_uid
+from ..utils.parse import text_field, number_field
 from ..utils.const import GAME_KEY, BIND_HINT, GAME_NAME
 from ..utils.planet_config import (
     SIGN_HOUR,
@@ -22,6 +26,7 @@ from ..utils.planet_config import (
 )
 
 sv_planet_sign = SV("pp签到", priority=5)
+sv_planet_sign_record = SV("pp签到记录", priority=5)
 sv_planet_sign_config = SV("pp签到设置", priority=5)
 sv_planet_admin = SV("pp签到管理", pm=1)
 
@@ -51,6 +56,53 @@ async def planet_sign_in(bot: Bot, ev: Event) -> None:
         except Exception as exc:
             logger.warning(f"[{GAME_NAME}] [签到] 结果卡绘制失败: {exc}")
     await bot.send(image if image is not None else text)
+
+
+@sv_planet_sign_record.on_fullmatch(("签到记录", "签到历史"), block=True)
+async def planet_sign_records(bot: Bot, ev: Event) -> None:
+    uid = await select_default_uid(ev.user_id, ev.bot_id)
+    if not uid:
+        await bot.send(BIND_HINT)
+        return
+
+    cookie = await GsUser.get_user_cookie_by_uid(uid, GAME_KEY)
+    if not cookie:
+        await bot.send(CK_HINT)
+        return
+
+    logger.info(f"[{GAME_NAME}] [签到记录] 用户: {ev.user_id} UID: {uid}")
+    info = await mys_api.get_sign_info(uid, GAME_KEY)
+    month = 0
+    signed = 0
+    if isinstance(info, dict):
+        signed = number_field(info, "total_sign_day")
+        today = text_field(info, "today")
+        month = number_field({"month": today.split("-")[1]}, "month") if "-" in today else 0
+
+    # 优先获取当月完整 30/31 天签到奖励列表（含官方真实道具图标）；失败时回退到已领记录
+    records: list[SignRecord] = []
+    sign_list = await mys_api.get_sign_list(uid, GAME_KEY)
+    if isinstance(sign_list, dict):
+        if not month:
+            month = number_field(sign_list, "month")
+        for item in sign_list.get("awards") or []:
+            if not isinstance(item, dict):
+                continue
+            records.append(
+                SignRecord(
+                    name=text_field(item, "name") or "奖励",
+                    cnt=number_field(item, "cnt") or 1,
+                    icon=text_field(item, "icon"),
+                    created_at="",
+                )
+            )
+    if not records:
+        records = await fetch_sign_records(uid, cookie)
+    if not records:
+        await bot.send(f"❌没有查到 UID{uid} 的签到记录，请先在米游社签到")
+        return
+
+    await bot.send(await draw_sign_records(uid, records, month, signed))
 
 
 @sv_planet_sign_config.on_fullmatch(("开启自动签到", "关闭自动签到"), block=True)
