@@ -25,3 +25,7 @@ def number_field(raw: Mapping[str, object], key: str, default: int = 0) -> int:
     if isinstance(value, str) and value.strip().lstrip("-").isdigit():
         return int(value.strip())
     return default
+
+
+def bool_field(raw: Mapping[str, object], key: str) -> bool:
+    return raw.get(key) is True

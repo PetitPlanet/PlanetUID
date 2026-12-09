@@ -17,7 +17,7 @@ from .record import SignRecord, fetch_sign_records
 from ..utils.bind import select_default_uid
 from .draw_record import draw_sign_records
 from ..utils.const import GAME_KEY, BIND_HINT, GAME_NAME
-from ..utils.parse import text_field, number_field
+from ..utils.parse import bool_field, text_field, number_field
 from ..utils.planet_config import (
     SIGN_HOUR,
     SIGN_MINUTE,
@@ -74,8 +74,10 @@ async def planet_sign_records(bot: Bot, ev: Event) -> None:
     info = await mys_api.get_sign_info(uid, GAME_KEY)
     month = 0
     signed = 0
+    signed_today = False
     if isinstance(info, dict):
         signed = number_field(info, "total_sign_day")
+        signed_today = bool_field(info, "is_sign")
         today = text_field(info, "today")
         month = number_field({"month": today.split("-")[1]}, "month") if "-" in today else 0
 
@@ -102,7 +104,7 @@ async def planet_sign_records(bot: Bot, ev: Event) -> None:
         await bot.send(f"❌没有查到 UID{uid} 的签到记录，请先在米游社签到")
         return
 
-    await bot.send(await draw_sign_records(uid, records, month, signed))
+    await bot.send(await draw_sign_records(uid, records, month, signed, signed_today))
 
 
 @sv_planet_sign_config.on_fullmatch(("开启自动签到", "关闭自动签到"), block=True)

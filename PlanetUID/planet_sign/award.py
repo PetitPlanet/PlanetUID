@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from collections.abc import Mapping
 
 from gsuid_core.logger import logger
 from gsuid_core.utils.api.mys_api import mys_api
@@ -26,13 +27,8 @@ class SignCard:
     already: bool
 
 
-def _missed(info: dict, signed_days: int) -> int:
-    missed = number_field(info, "sign_cnt_missed")
-    if missed:
-        return missed
+def _missed(info: Mapping[str, object], signed_days: int) -> int:
     today = text_field(info, "today")
-    if not today:
-        return 0
     day = number_field({"day": today.rsplit("-", 1)[-1]}, "day")
     return max(day - signed_days, 0)
 

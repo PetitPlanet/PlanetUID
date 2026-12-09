@@ -195,6 +195,7 @@ def draw_record(
     day: int,
     received: bool,
     active: bool,
+    claimed: bool = False,
 ) -> None:
     """绘制单日签到道具卡（适配 176×239 官方 70:95 上框 + 下底条结构）"""
     draw_prize_card(
@@ -210,6 +211,7 @@ def draw_record(
         received=received,
         active=active,
         show_dot=active,
+        claimed=claimed,
     )
 
 
@@ -298,6 +300,7 @@ def _build(
     icons: list[Image.Image | None],
     month: int,
     signed: int,
+    signed_today: bool = False,
 ) -> Image.Image:
     rows = max(1, math.ceil(len(records) / COLS))
     grid_h = rows * CARD_H + (rows - 1) * CARD_GAP_Y
@@ -367,6 +370,7 @@ def _build(
     for i, record in enumerate(records):
         col = i % COLS
         row = i // COLS
+        claimed = signed_today and i == signed - 1
         draw_record(
             canvas,
             draw,
@@ -375,8 +379,9 @@ def _build(
             record,
             icons[i],
             i + 1,
-            received=i < signed,
-            active=i == signed,
+            received=i < signed and not claimed,
+            active=not signed_today and i == signed,
+            claimed=claimed,
         )
 
     # 尾行若有 >= 3 格空位（例如 31 天右下角空 4 格），补一张星海小贴士暖卡平衡画面
@@ -426,6 +431,7 @@ async def draw_sign_records(
     records: list[SignRecord],
     month: int,
     signed: int,
+    signed_today: bool = False,
 ) -> bytes:
     unique_urls = list(dict.fromkeys(r.icon for r in records if r.icon))
     icon_map: dict[str, Image.Image | None] = {}
@@ -434,5 +440,5 @@ async def draw_sign_records(
             fetched = await asyncio.gather(*[_fetch_icon(client, url) for url in unique_urls])
             icon_map = dict(zip(unique_urls, fetched))
     icons = [icon_map.get(r.icon) if r.icon else None for r in records]
-    image = await asyncio.to_thread(_build, uid, records, icons, month, signed)
+    image = await asyncio.to_thread(_build, uid, records, icons, month, signed, signed_today)
     return await convert_img(image)
