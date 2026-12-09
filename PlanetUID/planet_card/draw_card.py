@@ -51,8 +51,9 @@ CARD_INNER = CARD_W - CARD_PAD * 2
 AVATAR = px(137)
 AVATAR_RING = px(4)
 RING_OUTER = px(230)
-RING_BAND = px(47)
-RING_HOLE = px(136)
+RING_RADIUS = px(83.66)
+RING_BAND = px(30.75)
+RING_DISC = px(228)
 
 SECTION_BAR_H = px(75)
 PLANET_ROW_H = px(90)
@@ -84,6 +85,9 @@ UPDATED_TOP = px(20)
 UPDATED_H = px(26)
 
 SLOGAN = "居谷地，见繁星"
+CODEX_NAMES = {1: "生物", 2: "植物", 3: "菜肴", 4: "家具", 5: "服饰", 6: "杂物"}
+CODEX_TIP = "继续探索星海，解锁更多万象收藏吧~"
+CODEX_TIP_DONE = "种星人太棒啦，期待星海新的奇遇~"
 INK_STRONG = (110, 92, 74)
 
 StatItem = tuple[str, str, str]
@@ -91,31 +95,42 @@ CodexItem = tuple[str, int, int, int]
 NpcItem = tuple[Mapping[str, object], Image.Image | None]
 
 
-def _percent(index: Mapping[str, object]) -> float:
+def _codex_summary(index: Mapping[str, object]) -> tuple[int, int, float, int]:
     codex = dict_field(index, "codex")
     progress = dict_field(codex, "total_progress") if codex is not None else None
-    if progress is None:
-        return 0.0
+    if codex is None or progress is None:
+        return (0, 0, 0.0, 0)
+
+    cur = number_field(progress, "cur")
+    total = number_field(progress, "total")
     raw = progress["percent"] if "percent" in progress else None
-    if isinstance(raw, bool):
-        return 0.0
-    if isinstance(raw, (int, float)):
-        return float(raw)
     if isinstance(raw, str):
         try:
-            return float(raw)
+            raw = float(raw)
         except ValueError:
-            return 0.0
-    return 0.0
+            raw = None
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        percent = cur / total * 100 if total else 0.0
+    else:
+        percent = float(raw)
+    return (cur, total, max(0.0, min(percent, 100.0)), number_field(codex, "codex_score"))
+
+
+def _format_percent(value: float) -> str:
+    if value >= 100:
+        return "100%"
+    return f"{value:.1f}".rstrip("0").rstrip(".") + "%"
 
 
 def _stats(role: Mapping[str, object], index: Mapping[str, object]) -> list[StatItem]:
+    days = number_field(role, "cumulative_login_days")
+    level = number_field(role, "planet_tree_level")
     achievement = dict_field(index, "achievement")
-    score = number_field(achievement, "most_recent_score") if achievement is not None else 0
+    house = number_field(achievement, "most_recent_score") if achievement is not None else 0
     return [
-        ("已入住", str(number_field(role, "cumulative_login_days")), "天"),
-        ("露卡树", str(number_field(role, "planet_tree_level")), "级"),
-        ("成就最高分", str(score) if score else "-", ""),
+        ("已入住", f"{days:,}" if days else "-", "天" if days else ""),
+        ("露卡树", f"{level:,}" if level else "-", "级" if level else ""),
+        ("房屋评分", f"{house:,}" if house else "-", ""),
     ]
 
 
@@ -127,29 +142,14 @@ def _codex_entries(index: Mapping[str, object]) -> list[CodexItem]:
     codex = dict_field(index, "codex")
     if codex is None:
         return []
-    return [
-        (
-            text_field(entry, "name") or "-",
-            number_field(entry, "cur"),
-            number_field(entry, "total"),
-            number_field(entry, "codex_type"),
-        )
-        for entry in list_field(codex, "list")
-        if isinstance(entry, Mapping)
-    ]
-
-
-def _codex_total(index: Mapping[str, object]) -> tuple[int, int]:
-    codex = dict_field(index, "codex")
-    progress = dict_field(codex, "total_progress") if codex is not None else None
-    if progress is None:
-        return (0, 0)
-    return (number_field(progress, "cur"), number_field(progress, "total"))
-
-
-def _codex_score(index: Mapping[str, object]) -> int:
-    codex = dict_field(index, "codex")
-    return number_field(codex, "codex_score") if codex is not None else 0
+    items: list[CodexItem] = []
+    for entry in list_field(codex, "list"):
+        if not isinstance(entry, Mapping):
+            continue
+        codex_type = number_field(entry, "codex_type")
+        name = CODEX_NAMES.get(codex_type) or text_field(entry, "name") or "-"
+        items.append((name, number_field(entry, "cur"), number_field(entry, "total"), codex_type))
+    return items
 
 
 def _background_field(index: Mapping[str, object]) -> Mapping[str, object] | None:
@@ -346,29 +346,28 @@ def _draw_codex(
     top: int,
     index: Mapping[str, object],
 ) -> None:
-    cur, total = _codex_total(index)
-    percent = _percent(index)
-    score = _codex_score(index)
+    cur, total, percent, score = _codex_summary(index)
 
     _draw_section_bar(img, draw, top, "万象收藏", "")
     summary_y = top + SECTION_BAR_H + CODEX_TOP_GAP
 
     ring_x = PAD + px(47)
     center = (ring_x + RING_OUTER // 2, summary_y + RING_OUTER // 2)
-    hole = RING_HOLE // 2
+    disc = RING_DISC // 2
     draw.ellipse(
-        (center[0] - hole, center[1] - hole, center[0] + hole, center[1] + hole),
+        (center[0] - disc, center[1] - disc, center[0] + disc, center[1] + disc),
         fill=CREAM,
     )
-    img.alpha_composite(ring_chart(percent, RING_OUTER, RING_BAND), (ring_x, summary_y))
+    ring = ring_chart(percent, RING_OUTER, RING_BAND, RING_RADIUS)
+    img.alpha_composite(ring, (ring_x, summary_y))
     draw.text(
-        (center[0], center[1] - px(12)),
-        f"{percent:g}%",
+        (center[0], center[1] - px(20)),
+        _format_percent(percent),
         INK,
-        core_font(px(32.89), 580),
+        core_font(px(31), 580),
         "mm",
     )
-    draw.text((center[0], center[1] + px(22)), "收集度", INK_SOFT, core_font(px(17.37), 500), "mm")
+    draw.text((center[0], center[1] + px(19)), "收集度", INK_SOFT, core_font(px(17.37), 500), "mm")
 
     rows_x = ring_x + RING_OUTER + px(22)
     rows_w = W - PAD - px(32) - rows_x
@@ -401,9 +400,10 @@ def _draw_codex(
         draw.text((right - tail_w - value_w, cy + 1), value_text, GOLD, gold_font, "lm")
         y += CODEX_ROW_H + row_gap
 
+    tip = f"*{CODEX_TIP_DONE if total and cur >= total else CODEX_TIP}"
     draw.text(
         (rows_x + px(4), y + px(7)),
-        "*继续探索星海，解锁更多万象收藏吧~",
+        clip(draw, tip, tip_font, rows_w - px(8)),
         INK_SOFT,
         tip_font,
         "lm",

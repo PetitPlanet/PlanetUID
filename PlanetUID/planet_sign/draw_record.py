@@ -3,28 +3,24 @@ from __future__ import annotations
 import io
 import math
 import asyncio
-from pathlib import Path
-from functools import lru_cache
 
 import httpx
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageChops, ImageFilter
 
 from gsuid_core.logger import logger
 from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
 from .record import SignRecord
-from ..version import PlanetUID_version
-from ..planet_card.ui import (
-    BRAND_FONT,
-    BRAND_GAP,
-    BRAND_ICON,
-    TITLE,
-    brand_icon,
-    sized as card_sized,
+from .prize_card import (
+    fit,
+    contain,
+    texture,
+    draw_four_star,
+    draw_prize_card,
+    optional_texture,
 )
-
-TEXTURE = Path(__file__).parent / "texture2d"
+from ..planet_card.ui import sized as card_sized, draw_brand
 
 # 满宽无缝布局（W = 1000，无左右硬边框，5 列网格完美适配 30/31 天月度奖励）
 W = 1000
@@ -35,7 +31,6 @@ CARD_GAP_Y = 18
 # (1000 - 32*2 - 14*4) / 5 = 176
 CARD_W = (W - PAD_X * 2 - CARD_GAP_X * (COLS - 1)) // COLS  # 176
 CARD_H = round(CARD_W * 95 / 70)  # 239，保持官方卡片 70:95 原比例
-ICON_SIZE = 104
 
 # 色板：星海蓝顶栏 + 温润奶油星空纸面 + 烘焙木褐与蜂蜜金
 CREAM = (241, 237, 217)
@@ -49,62 +44,6 @@ INK = (90, 70, 50)
 INK_SOFT = (138, 124, 104)
 GOLD = (212, 158, 42)
 GREEN = (124, 179, 66)
-AMOUNT_DEFAULT = (138, 126, 108)
-AMOUNT_ACTIVE = (128, 92, 34)
-AMOUNT_RECEIVED = (246, 242, 228)
-DATE_DEFAULT = (118, 108, 94)
-DATE_ACTIVE = (82, 58, 28)
-DATE_RECEIVED = (242, 238, 224)
-
-
-@lru_cache(maxsize=None)
-def texture(name: str) -> Image.Image:
-    with Image.open(TEXTURE / name) as img:
-        return img.convert("RGBA")
-
-
-def optional_texture(name: str) -> Image.Image | None:
-    path = TEXTURE / name
-    if not path.exists():
-        return None
-    return texture(name)
-
-
-def fit(img: Image.Image, width: int, height: int) -> Image.Image:
-    return img.resize((max(1, width), max(1, height)), Image.Resampling.LANCZOS)
-
-
-def contain(img: Image.Image, box_size: int) -> Image.Image:
-    """等比缩放接口道具图标至方形框内并居中"""
-    canvas = Image.new("RGBA", (box_size, box_size), (0, 0, 0, 0))
-    scale = min(box_size / max(1, img.width), box_size / max(1, img.height))
-    nw = max(1, round(img.width * scale))
-    nh = max(1, round(img.height * scale))
-    art = img.resize((nw, nh), Image.Resampling.LANCZOS)
-    canvas.alpha_composite(art, ((box_size - nw) // 2, (box_size - nh) // 2))
-    return canvas
-
-
-def _draw_four_star(
-    draw: ImageDraw.ImageDraw,
-    cx: float,
-    cy: float,
-    r: float,
-    fill: tuple[int, int, int, int],
-) -> None:
-    """绘制矢量四角星点缀"""
-    inner = r * 0.28
-    pts = [
-        (cx, cy - r),
-        (cx + inner, cy - inner),
-        (cx + r, cy),
-        (cx + inner, cy + inner),
-        (cx, cy + r),
-        (cx - inner, cy + inner),
-        (cx - r, cy),
-        (cx - inner, cy - inner),
-    ]
-    draw.polygon(pts, fill=fill)
 
 
 def _sticker_outline(
@@ -141,34 +80,6 @@ def _sticker_outline(
     return out
 
 
-def _draw_brand_on_sky(overlay: Image.Image, odraw: ImageDraw.ImageDraw) -> None:
-    """在星夜蓝顶栏右上角绘制与全插件统一的 PlanetUID + 图标 + 版本号胶囊"""
-    font = core_font(BRAND_FONT, 620)
-    right = W - 34
-    top = 20
-    text_w = odraw.textlength(TITLE, font=font)
-    text_x = right - text_w
-    center_y = top + BRAND_ICON // 2
-
-    # 柔和文字投影提升深蓝星海上的清晰度
-    odraw.text((text_x, center_y + 2), TITLE, (18, 40, 76, 130), font, "lm")
-    odraw.text((text_x, center_y), TITLE, (255, 252, 240, 250), font, "lm")
-    overlay.alpha_composite(brand_icon(), (round(text_x - BRAND_ICON - BRAND_GAP), top))
-
-    badge = f"v{PlanetUID_version}"
-    badge_font = core_font(12, 540)
-    bw = int(odraw.textlength(badge, font=badge_font)) + 22
-    btop = top + BRAND_ICON + 2
-    odraw.rounded_rectangle(
-        (right - bw, btop, right, btop + 22),
-        11,
-        fill=(255, 251, 238, 248),
-        outline=(214, 194, 160, 255),
-        width=2,
-    )
-    odraw.text((right - bw / 2, btop + 12), badge, INK_SOFT, badge_font, "mm")
-
-
 def _draw_header(canvas: Image.Image, uid: str, month: int) -> int:
     """满宽星夜蓝顶栏：左侧 Logo + 签到胶囊 + UID，右上角 PlanetUID 品牌标，右下云果特写横幅"""
     raw = texture("sign_header.png")
@@ -181,7 +92,7 @@ def _draw_header(canvas: Image.Image, uid: str, month: int) -> int:
     odraw = ImageDraw.Draw(overlay)
 
     # 右上角：全插件统一的 PlanetUID + 图标 + 版本号胶囊
-    _draw_brand_on_sky(overlay, odraw)
+    draw_brand(overlay, odraw, width=W, top=20, on_dark=True)
 
     # 左侧：官方星布谷地奶油绿芽 Logo + 月度签到胶囊
     content_x = 36
@@ -235,11 +146,11 @@ def _draw_header(canvas: Image.Image, uid: str, month: int) -> int:
         sx = W - 26 - sticker.width + 14
         sy = 88
         overlay.alpha_composite(sticker, (sx, sy))
-        _draw_four_star(odraw, sx + 10, sy + 20, 10, (255, 248, 212, 215))
-        _draw_four_star(odraw, sx - 12, sy + 44, 6, (255, 248, 212, 160))
+        draw_four_star(odraw, sx + 10, sy + 20, 10, (255, 248, 212, 215))
+        draw_four_star(odraw, sx - 12, sy + 44, 6, (255, 248, 212, 160))
     else:
-        _draw_four_star(odraw, W - 168, 120, 11, (255, 248, 214, 195))
-        _draw_four_star(odraw, W - 138, 148, 6, (255, 248, 214, 145))
+        draw_four_star(odraw, W - 168, 120, 11, (255, 248, 214, 195))
+        draw_four_star(odraw, W - 138, 148, 6, (255, 248, 214, 145))
 
     canvas.alpha_composite(overlay, (0, 0))
     return header_h
@@ -286,36 +197,20 @@ def draw_record(
     active: bool,
 ) -> None:
     """绘制单日签到道具卡（适配 176×239 官方 70:95 上框 + 下底条结构）"""
-    card_tex = texture("card_active.png" if active else "card_default.png")
-    img.alpha_composite(fit(card_tex, CARD_W, CARD_H), (x, y))
-
-    # 道具图标（来自接口真实 icon）：居中落于上部内框偏上区域
-    if icon is not None:
-        art = contain(icon, ICON_SIZE)
-        if received:
-            art.putalpha(Image.eval(art.getchannel("A"), lambda v: round(v * 0.42)))
-        img.alpha_composite(art, (x + (CARD_W - ICON_SIZE) // 2, y + 22))
-
-    # 已签到状态：叠加官方半透明遮罩 + 嫩绿卡通对勾，文字画在遮罩顶层确保清晰
-    if received:
-        recv = fit(texture("card_received.png"), CARD_W, CARD_H)
-        recv.putalpha(Image.eval(recv.getchannel("A"), lambda v: round(v * 0.80)))
-        img.alpha_composite(recv, (x, y))
-
-    # 数量标签：落于图标正下方、内框底部
-    cnt_color = AMOUNT_RECEIVED if received else (AMOUNT_ACTIVE if active else AMOUNT_DEFAULT)
-    cnt_font = core_font(22, 640 if active else 580)
-    draw.text((x + CARD_W / 2, y + 148), f"×{record.cnt}", cnt_color, cnt_font, "mm")
-
-    # 天数标签：精准居中于卡片底部色条正中
-    day_color = DATE_RECEIVED if received else (DATE_ACTIVE if active else DATE_DEFAULT)
-    day_font = core_font(23, 620 if active else 540)
-    draw.text((x + CARD_W / 2, y + 206), f"第{day}天", day_color, day_font, "mm")
-
-    # 当前高亮/待签日：右上角挂原版卡通红点叹号
-    if active:
-        dot = 34
-        img.alpha_composite(fit(texture("red_dot.png"), dot, dot), (x + CARD_W - dot + 8, y - 8))
+    draw_prize_card(
+        img,
+        draw,
+        x,
+        y,
+        CARD_W,
+        CARD_H,
+        icon=icon,
+        cnt=record.cnt,
+        day=day,
+        received=received,
+        active=active,
+        show_dot=active,
+    )
 
 
 def _draw_tail_tip_card(
@@ -353,7 +248,12 @@ def _draw_tail_tip_card(
         bx = x + 42
         by = y + (height - bsize) // 2
         # 圆形柔白托底
-        draw.ellipse((bx - 10, by - 10, bx + bsize + 10, by + bsize + 10), fill=(255, 253, 244), outline=(228, 214, 178), width=3)
+        draw.ellipse(
+            (bx - 10, by - 10, bx + bsize + 10, by + bsize + 10),
+            fill=(255, 253, 244),
+            outline=(228, 214, 178),
+            width=3,
+        )
         canvas.alpha_composite(contain(badge, bsize), (bx, by))
         text_x = bx + bsize + 34
 
@@ -387,8 +287,8 @@ def _draw_tail_tip_card(
     # 右上角柔和四角星装饰
     deco = Image.new("RGBA", (W, canvas.height), (0, 0, 0, 0))
     ddraw = ImageDraw.Draw(deco)
-    _draw_four_star(ddraw, x + width - 44, y + 40, 12, (*GOLD, 180))
-    _draw_four_star(ddraw, x + width - 70, y + 58, 7, (*GREEN, 165))
+    draw_four_star(ddraw, x + width - 44, y + 40, 12, (*GOLD, 180))
+    draw_four_star(ddraw, x + width - 70, y + 58, 7, (*GREEN, 165))
     canvas.alpha_composite(deco)
 
 
@@ -501,8 +401,8 @@ def _build(
 
     footer_stars = Image.new("RGBA", (W, total_h), (0, 0, 0, 0))
     fs_draw = ImageDraw.Draw(footer_stars)
-    _draw_four_star(fs_draw, W / 2 - ft_w / 2 - 22, footer_y, 7, (*GOLD, 190))
-    _draw_four_star(fs_draw, W / 2 + ft_w / 2 + 22, footer_y, 7, (*GOLD, 190))
+    draw_four_star(fs_draw, W / 2 - ft_w / 2 - 22, footer_y, 7, (*GOLD, 190))
+    draw_four_star(fs_draw, W / 2 + ft_w / 2 + 22, footer_y, 7, (*GOLD, 190))
     canvas.alpha_composite(footer_stars)
 
     return canvas.convert("RGB")

@@ -22,7 +22,7 @@ FOOTER_TEXT_DROP = 8
 PAGE_TOP_H = 800
 PAGE_TILE_H = 929
 BOTTOM_PAD = 16
-TOP_GAP = 88
+TOP_GAP = 75
 
 # 右上角 logo
 BRAND_ICON = 44
@@ -36,7 +36,7 @@ INK = (90, 70, 50)
 INK_SOFT = (144, 132, 111)
 GOLD = (210, 164, 54)
 CREAM = (248, 245, 226)
-TRACK = (223, 211, 176)
+TRACK = (243, 234, 199)
 VEIL = (255, 255, 255, 78)
 VEIL_STRONG = (255, 255, 255, 175)
 
@@ -93,16 +93,17 @@ def fade_bottom(img: Image.Image, keep: float = 0.62) -> Image.Image:
     return faded
 
 
-def page_background(height: int, top_bg: Image.Image | None = None) -> Image.Image:
+def page_background(height: int, top_bg: Image.Image | None = None, width: int = W) -> Image.Image:
     """官方名片页底"""
-    canvas = Image.new("RGBA", (W, height), (224, 209, 158, 255))
-    tile = sized("page_repeat.png", W, PAGE_TILE_H)
+    canvas = Image.new("RGBA", (width, height), (224, 209, 158, 255))
+    tile = sized("page_repeat.png", width, round(PAGE_TILE_H * width / W))
     y = 0
     while y < height:
         slice_h = min(tile.height, height - y)
-        canvas.alpha_composite(tile.crop((0, 0, W, slice_h)), (0, y))
+        canvas.alpha_composite(tile.crop((0, 0, width, slice_h)), (0, y))
         y += slice_h
-    top = fit(top_bg, W, PAGE_TOP_H) if top_bg is not None else sized("page_top.png", W, PAGE_TOP_H)
+    top_h = round(PAGE_TOP_H * width / W)
+    top = fit(top_bg, width, top_h) if top_bg is not None else sized("page_top.png", width, top_h)
     canvas.alpha_composite(fade_bottom(top), (0, 0))
     return canvas
 
@@ -178,6 +179,7 @@ def ring_chart(
     percent: float,
     size: int,
     thickness: int,
+    radius: float,
     *,
     color: tuple[int, int, int] = GOLD,
     track: tuple[int, int, int] = TRACK,
@@ -189,39 +191,56 @@ def ring_chart(
     canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     draw = ImageDraw.Draw(canvas)
     band = thickness * s
-    box = (0, 0, side - 1, side - 1)
+    outer = (radius + thickness / 2) * s
+    center = side / 2
+    box = (center - outer, center - outer, center + outer, center + outer)
     draw.arc(box, 0, 359.99, fill=track, width=band)
 
     sweep = max(0.0, min(percent, 100.0)) / 100 * 360
     if sweep > 0:
         start = -90.0
         draw.arc(box, start, start + sweep, fill=color, width=band)
-        radius = (side - band) / 2
         cap = band / 2
-        center = side / 2
+        cap_r = radius * s
         for angle in (start, start + sweep):
             rad = math.radians(angle)
-            cx = center + radius * math.cos(rad)
-            cy = center + radius * math.sin(rad)
+            cx = center + cap_r * math.cos(rad)
+            cy = center + cap_r * math.sin(rad)
             draw.ellipse((cx - cap, cy - cap, cx + cap, cy + cap), fill=color)
     return canvas.resize((size, size), Image.Resampling.LANCZOS)
 
 
-def draw_brand(img: Image.Image, draw: ImageDraw.ImageDraw) -> None:
+def draw_brand(
+    img: Image.Image,
+    draw: ImageDraw.ImageDraw,
+    width: int = W,
+    *,
+    top: int = BRAND_TOP,
+    on_dark: bool = False,
+) -> None:
     font = core_font(BRAND_FONT, 620)
-    right = W - PAD
+    right = width - PAD
     text_x = right - draw.textlength(TITLE, font=font)
-    draw.text((text_x, BRAND_TOP + BRAND_ICON // 2), TITLE, INK, font, "lm")
-    img.alpha_composite(brand_icon(), (round(text_x - BRAND_ICON - BRAND_GAP), BRAND_TOP))
+    center_y = top + BRAND_ICON // 2
+    if on_dark:
+        draw.text((text_x, center_y + 2), TITLE, (18, 40, 76, 130), font, "lm")
+        draw.text((text_x, center_y), TITLE, (255, 252, 240, 250), font, "lm")
+    else:
+        draw.text((text_x, center_y), TITLE, INK, font, "lm")
+    img.alpha_composite(brand_icon(), (round(text_x - BRAND_ICON - BRAND_GAP), top))
 
     badge = f"v{PlanetUID_version}"
     badge_font = core_font(12, 540)
-    width = int(draw.textlength(badge, font=badge_font)) + 22
-    top = BRAND_TOP + BRAND_ICON + 2
+    badge_w = int(draw.textlength(badge, font=badge_font)) + 22
+    badge_top = top + BRAND_ICON + 2
     draw.rounded_rectangle(
-        (right - width, top, right, top + 22), 11, fill=(255, 251, 238), outline=(214, 194, 160), width=2
+        (right - badge_w, badge_top, right, badge_top + 22),
+        11,
+        fill=(255, 251, 238, 248 if on_dark else 255),
+        outline=(214, 194, 160, 255),
+        width=2,
     )
-    draw.text((right - width / 2, top + 12), badge, INK_SOFT, badge_font, "mm")
+    draw.text((right - badge_w / 2, badge_top + 12), badge, INK_SOFT, badge_font, "mm")
 
 
 def draw_footer(img: Image.Image, draw: ImageDraw.ImageDraw, top: int) -> None:

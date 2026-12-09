@@ -9,12 +9,11 @@ from gsuid_core.utils.image.convert import convert_img
 from gsuid_core.utils.image.image_tools import get_pic
 
 from .award import SignCard
+from .prize_card import soft_shape, draw_four_star, draw_prize_card
 from ..planet_card.ui import (
     INK,
-    PAD,
     GOLD,
     INK_SOFT,
-    W,
     px,
     clip,
     sized,
@@ -23,34 +22,28 @@ from ..planet_card.ui import (
     page_background,
 )
 
-TOTAL_H = px(480)
+W = px(540)
+
 TITLE_Y = px(108)
 UID_Y = px(152)
-PANEL_TOP = px(190)
-PANEL_H = px(200)
-PANEL_X = PAD
-PANEL_W = W - PAD * 2
-PANEL_R = px(28)
-NOTE_Y = px(438)
 
-ICON = px(136)
-ICON_PAD = px(48)
-COPY_GAP = px(44)
+CARD_W = px(285)
+CARD_H = round(CARD_W * 95 / 70)
+CARD_TOP = px(190)
+CARD_X = (W - CARD_W) // 2
+
+NAME_GAP = px(26)
+NAME_H = px(58)
+NAME_TOP = CARD_TOP + CARD_H + NAME_GAP
+NAME_CY = NAME_TOP + NAME_H // 2
+
+NOTE_GAP = px(28)
+NOTE_Y = NAME_TOP + NAME_H + NOTE_GAP
+TOTAL_H = NOTE_Y + px(44)
 
 BORDER = (226, 211, 178)
-PANEL_FILL = (255, 251, 238, 232)
-
-
-def _tile(icon: Image.Image) -> Image.Image:
-    canvas = Image.new("RGBA", (ICON, ICON), (0, 0, 0, 0))
-    art = icon.convert("RGBA")
-    scale = min(ICON / art.width, ICON / art.height)
-    art = art.resize(
-        (max(1, round(art.width * scale)), max(1, round(art.height * scale))),
-        Image.Resampling.LANCZOS,
-    )
-    canvas.alpha_composite(art, ((ICON - art.width) // 2, (ICON - art.height) // 2))
-    return canvas
+PILL_FILL = (255, 251, 238, 236)
+SHADOW = (96, 68, 34)
 
 
 def _draw_title(img: Image.Image, draw: ImageDraw.ImageDraw, title: str) -> None:
@@ -63,34 +56,44 @@ def _draw_title(img: Image.Image, draw: ImageDraw.ImageDraw, title: str) -> None
     img.alpha_composite(star, (round(W / 2 + width / 2 + gap), round(TITLE_Y - star.height / 2)))
 
 
-def _draw_panel(img: Image.Image, draw: ImageDraw.ImageDraw, card: SignCard, icon: Image.Image) -> None:
-    veil_rect(img, (PANEL_X, PANEL_TOP, PANEL_X + PANEL_W, PANEL_TOP + PANEL_H), PANEL_R, PANEL_FILL)
+def _draw_card_glow(img: Image.Image) -> None:
+    soft_shape(
+        img,
+        (CARD_X - px(60), CARD_TOP - px(26), CARD_X + CARD_W + px(60), CARD_TOP + CARD_H + px(26)),
+        0,
+        (255, 251, 236, 84),
+        px(52),
+        ellipse=True,
+    )
+    soft_shape(
+        img,
+        (CARD_X + px(8), CARD_TOP + px(16), CARD_X + CARD_W - px(8), CARD_TOP + CARD_H + px(22)),
+        px(30),
+        (*SHADOW, 52),
+        px(22),
+    )
+
+
+def _draw_name(img: Image.Image, draw: ImageDraw.ImageDraw, name: str) -> None:
+    font = core_font(px(34), 640)
+    name = clip(draw, name, font, px(380))
+    width = int(draw.textlength(name, font=font)) + px(72)
+    x0 = round((W - width) / 2)
+    x1 = x0 + width
+    shadow = (x0 + px(4), NAME_TOP + px(8), x1 + px(4), NAME_TOP + NAME_H + px(8))
+    soft_shape(img, shadow, NAME_H // 2, (*SHADOW, 46), px(12))
+    veil_rect(img, (x0, NAME_TOP, x1, NAME_TOP + NAME_H), NAME_H // 2, PILL_FILL)
     draw.rounded_rectangle(
-        (PANEL_X, PANEL_TOP, PANEL_X + PANEL_W - 1, PANEL_TOP + PANEL_H - 1),
-        PANEL_R,
+        (x0, NAME_TOP, x1 - 1, NAME_TOP + NAME_H - 1),
+        NAME_H // 2,
         outline=BORDER,
         width=px(2),
     )
+    draw.text((W / 2, NAME_CY), name, INK, font, "mm")
 
-    name = card.award.name
-    count = f"×{card.award.cnt}"
-    name_font = core_font(px(44), 640)
-    count_font = core_font(px(34), 580)
-    center = PANEL_TOP + PANEL_H // 2
-    tile = _tile(icon)
-
-    lead = ICON + COPY_GAP
-    name = clip(draw, name, name_font, PANEL_W - ICON_PAD * 2 - lead)
-    group_w = lead + max(
-        draw.textlength(name, font=name_font),
-        draw.textlength(count, font=count_font),
-    )
-    icon_x = round((W - group_w) / 2)
-    img.alpha_composite(tile, (icon_x, center - ICON // 2))
-
-    text_x = icon_x + lead
-    draw.text((text_x, center - px(26)), name, INK, name_font, "lm")
-    draw.text((text_x, center + px(38)), count, GOLD, count_font, "lm")
+    star = sized("title_star.png", px(20), px(20))
+    img.alpha_composite(star, (x0 - px(16) - star.width, NAME_CY - star.height // 2))
+    img.alpha_composite(star, (x1 + px(16), NAME_CY - star.height // 2))
 
 
 def _draw_note(draw: ImageDraw.ImageDraw, signed_days: int, missed: int) -> None:
@@ -109,11 +112,18 @@ def _draw_note(draw: ImageDraw.ImageDraw, signed_days: int, missed: int) -> None
         x += draw.textlength(text, font=font)
 
 
+def _draw_decor(draw: ImageDraw.ImageDraw) -> None:
+    draw_four_star(draw, CARD_X - px(30), CARD_TOP + px(66), px(9), (255, 250, 228, 195))
+    draw_four_star(draw, CARD_X - px(18), CARD_TOP + px(22), px(5), (255, 250, 228, 150))
+    draw_four_star(draw, CARD_X + CARD_W + px(30), CARD_TOP + px(126), px(7), (255, 250, 228, 170))
+    draw_four_star(draw, CARD_X + CARD_W + px(16), CARD_TOP + px(78), px(5), (255, 250, 228, 140))
+
+
 def _build(card: SignCard, icon: Image.Image) -> Image.Image:
-    canvas = page_background(TOTAL_H)
+    canvas = page_background(TOTAL_H, width=W)
     draw = ImageDraw.Draw(canvas)
 
-    draw_brand(canvas, draw)
+    draw_brand(canvas, draw, width=W)
     _draw_title(canvas, draw, "今日已签到" if card.already else "签到成功")
     draw.text(
         (W / 2, UID_Y),
@@ -122,7 +132,24 @@ def _build(card: SignCard, icon: Image.Image) -> Image.Image:
         core_font(px(22), 520),
         "mm",
     )
-    _draw_panel(canvas, draw, card, icon)
+
+    _draw_card_glow(canvas)
+    draw_prize_card(
+        canvas,
+        draw,
+        CARD_X,
+        CARD_TOP,
+        CARD_W,
+        CARD_H,
+        icon=icon,
+        cnt=card.award.cnt,
+        day=card.signed_days,
+        active=True,
+        claimed=card.already,
+    )
+    _draw_decor(draw)
+
+    _draw_name(canvas, draw, card.award.name)
     _draw_note(draw, card.signed_days, card.missed)
     return canvas.convert("RGB")
 
