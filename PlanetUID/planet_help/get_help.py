@@ -236,14 +236,32 @@ def _draw_banner(img: Image.Image) -> None:
     img.alpha_composite(veil, (0, height - tail))
 
 
-def _draw_banner_deco(img: Image.Image, top: int) -> None:
-    if top + 116 > BANNER_H:
+def _draw_banner_deco(img: Image.Image, featured: HelpSection | None, featured_bottom: int) -> None:
+    top = max(300, featured_bottom + 22)
+    if top + 116 <= BANNER_H:
+        img.alpha_composite(_soft_star(116, 190), (556, top))
+        img.alpha_composite(_soft_star(84, 160), (884, top + 36))
+        img.alpha_composite(_star(18, 130), (952, top - 12))
+        img.alpha_composite(_star(14, 115), (714, top + 72))
+        img.alpha_composite(_star(12, 105), (400, top + 36))
         return
-    img.alpha_composite(_soft_star(116, 190), (556, top))
-    img.alpha_composite(_soft_star(84, 160), (884, top + 36))
-    img.alpha_composite(_star(18, 130), (952, top - 12))
-    img.alpha_composite(_star(14, 115), (714, top + 72))
-    img.alpha_composite(_star(12, 105), (400, top + 36))
+
+    # 基础服务排到第 2 行且右侧留白时，将装饰星顺移到第 2 行右侧空位
+    if featured is None or _rows(len(featured.entries), ITEM_COLS) != 2:
+        return
+    used_cols = len(featured.entries) - ITEM_COLS
+    if used_cols == 1:
+        row_top = FEATURE_TOP + TAG_BAR_H + 20 + ITEM_H + ITEM_GAP_Y
+        img.alpha_composite(_soft_star(110, 190), (674, row_top + 4))
+        img.alpha_composite(_soft_star(82, 160), (878, row_top + 32))
+        img.alpha_composite(_star(18, 130), (950, row_top - 10))
+        img.alpha_composite(_star(14, 115), (812, row_top + 78))
+        img.alpha_composite(_star(12, 105), (620, row_top + 44))
+    elif used_cols == 2:
+        row_top = FEATURE_TOP + TAG_BAR_H + 20 + ITEM_H + ITEM_GAP_Y
+        img.alpha_composite(_soft_star(92, 185), (846, row_top + 14))
+        img.alpha_composite(_star(18, 130), (948, row_top - 6))
+        img.alpha_composite(_star(14, 115), (804, row_top + 78))
 
 
 def _draw_brand(img: Image.Image, draw: ImageDraw.ImageDraw) -> None:
@@ -388,7 +406,7 @@ def _build_help_image(sections: list[HelpSection]) -> Image.Image:
     _draw_brand(canvas, draw)
     if featured is not None:
         _draw_featured(canvas, draw, featured)
-    _draw_banner_deco(canvas, max(300, featured_bottom + 22))
+    _draw_banner_deco(canvas, featured, featured_bottom)
 
     for section, y in placed:
         _draw_section(canvas, draw, section, y)

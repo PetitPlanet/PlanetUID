@@ -25,6 +25,27 @@
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
+      },
+      {
+        "name": "查看uid",
+        "desc": "查看已绑定 UID",
+        "eg": "",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "登录服务": {
+    "desc": "账号授权",
+    "data": [
+      {
+        "name": "扫码登录",
+        "desc": "米游社扫码绑定 CK",
+        "eg": "",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
       }
     ]
   },
