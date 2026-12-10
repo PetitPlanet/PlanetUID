@@ -18,7 +18,7 @@
    ```
 
    ```bash
-   git clone https://github.com/xiowo/PlanetUID.git
+   git clone https://github.com/PetitPlanet/PlanetUID.git
    ```
 
 也可以向机器人发送：
