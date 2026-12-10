@@ -27,6 +27,11 @@
 core安装插件PlanetUID
 ```
 
+## 使用提醒
+
+> [!NOTE]
+> 签到、登录等功能依赖 [米游社插件](https://github.com/Genshin-bots/core_mihoyo)，请一并安装使用。
+
 推一推我的机器人：[奥陌陌](https://bot.q.qq.com/s/ucnDzpw1Hy)
 
 ## 📄 License
