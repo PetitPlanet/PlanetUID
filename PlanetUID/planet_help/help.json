@@ -4,8 +4,8 @@
     "data": [
       {
         "name": "绑定uid",
-        "desc": "绑定你的 UID，可绑定多个",
-        "eg": "绑定uid 123456",
+        "desc": "绑定你的 9 位 UID",
+        "eg": "绑定123456789",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -13,7 +13,7 @@
       {
         "name": "切换uid",
         "desc": "切换当前使用的 UID",
-        "eg": "切换uid 123456",
+        "eg": "切换123456789",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -21,7 +21,7 @@
       {
         "name": "删除uid",
         "desc": "解绑已绑定的 UID",
-        "eg": "删除uid 123456",
+        "eg": "删除123456789",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -46,6 +46,14 @@
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
+      },
+      {
+        "name": "退出登录",
+        "desc": "清除当前账号凭证",
+        "eg": "",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
       }
     ]
   },
@@ -65,6 +73,14 @@
         "desc": "每晚定时自动签到",
         "eg": "",
         "need_ck": true,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "关闭自动签到",
+        "desc": "关闭每晚定时自动签到",
+        "eg": "",
+        "need_ck": false,
         "need_sk": false,
         "need_admin": false
       }
@@ -101,6 +117,19 @@
         "need_ck": true,
         "need_sk": false,
         "need_admin": false
+      }
+    ]
+  },
+  "管理服务": {
+    "desc": "仅管理员可用",
+    "data": [
+      {
+        "name": "全部重签",
+        "desc": "仅管理员 · 立即重签全部",
+        "eg": "",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": true
       }
     ]
   }

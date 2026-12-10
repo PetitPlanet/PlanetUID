@@ -98,6 +98,24 @@ async def _bbs_cookie(uid: str) -> str | None:
     return cookie
 
 
+_bbs_client: httpx.AsyncClient | None = None
+
+
+def _get_bbs_client() -> httpx.AsyncClient:
+    global _bbs_client
+    if _bbs_client is None or _bbs_client.is_closed:
+        _bbs_client = httpx.AsyncClient(timeout=20)
+    return _bbs_client
+
+
+async def close_bbs_client() -> None:
+    global _bbs_client
+    client = _bbs_client
+    _bbs_client = None
+    if client is not None and not client.is_closed:
+        await client.aclose()
+
+
 async def do_bbs_sign(uid: str) -> tuple[bool, str]:
     """米游社社区签到（星布谷地板块）。"""
     cookie = await _bbs_cookie(uid)
@@ -105,17 +123,22 @@ async def do_bbs_sign(uid: str) -> tuple[bool, str]:
         return False, "未绑定 Cookie，跳过社区签到"
 
     body = json.dumps({"gids": BBS_GID}, separators=(",", ":"))
+    client = _get_bbs_client()
+    try:
+        resp = await client.post(BBS_SIGN_URL, headers=_bbs_header(cookie, body), content=body.encode())
+        resp.raise_for_status()
+        data = resp.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.warning(f"[{GAME_NAME}] [社区签到] UID{uid} 请求异常: {exc}")
+        return False, "社区签到请求失败"
 
-    async with httpx.AsyncClient(timeout=20) as client:
-        try:
-            resp = await client.post(BBS_SIGN_URL, headers=_bbs_header(cookie, body), content=body.encode())
-        except httpx.HTTPError as exc:
-            logger.warning(f"[{GAME_NAME}] [社区签到] UID{uid} 请求异常: {exc}")
-            return False, "社区签到请求失败"
+    if not isinstance(data, dict):
+        logger.warning(f"[{GAME_NAME}] [社区签到] UID{uid} 返回格式异常")
+        return False, "社区签到返回格式异常"
 
-    data = resp.json()
     retcode = data.get("retcode")
-    message = data.get("message") or ""
+    raw_msg = data.get("message")
+    message = raw_msg if isinstance(raw_msg, str) else ""
 
     if retcode == RET_OK:
         logger.info(f"[{GAME_NAME}] [社区签到] UID{uid} 成功")

@@ -3,6 +3,13 @@ name = "planetuid"
 version = "0.1.2"
 description = "一个适用于早柚核心星布谷地插件！"
 requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.23.0",
+    "pillow>=10.0.0",
+    "qrcode>=7.3.1",
+    "sqlalchemy>=2.0.0",
+    "sqlmodel>=0.0.14",
+]
 
 [tool.gsuid]
 require_plugins = [

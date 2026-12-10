@@ -302,6 +302,7 @@ def _build(
     signed: int,
     signed_today: bool = False,
 ) -> Image.Image:
+    signed = max(0, signed)
     rows = max(1, math.ceil(len(records) / COLS))
     grid_h = rows * CARD_H + (rows - 1) * CARD_GAP_Y
 
@@ -370,7 +371,7 @@ def _build(
     for i, record in enumerate(records):
         col = i % COLS
         row = i // COLS
-        claimed = signed_today and i == signed - 1
+        claimed = signed_today and signed > 0 and i == signed - 1
         draw_record(
             canvas,
             draw,

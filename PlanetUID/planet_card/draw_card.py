@@ -1,3 +1,4 @@
+import io
 import math
 import asyncio
 from functools import lru_cache
@@ -11,7 +12,6 @@ from gsuid_core.models import Event
 from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 from gsuid_core.utils.image.image_tools import (
-    get_pic,
     get_qq_avatar,
     get_event_avatar,
 )
@@ -167,14 +167,24 @@ def _background_url(index: Mapping[str, object]) -> str:
     return text_field(current, "url") if current is not None else ""
 
 
-async def _fetch_card_art(index: Mapping[str, object]) -> Image.Image | None:
+async def _download_image(client: httpx.AsyncClient, url: str, label: str) -> Image.Image | None:
+    if not url:
+        return None
+    try:
+        resp = await client.get(url)
+        resp.raise_for_status()
+        with Image.open(io.BytesIO(resp.content)) as img:
+            return img.convert("RGBA")
+    except (httpx.HTTPError, OSError) as exc:
+        logger.debug(f"[PlanetUID] {label}下载失败: {exc}")
+        return None
+
+
+async def _fetch_card_art(client: httpx.AsyncClient, index: Mapping[str, object]) -> Image.Image | None:
     """名片背景"""
-    url = _background_url(index)
-    if url:
-        try:
-            return await get_pic(url)
-        except (httpx.HTTPError, OSError) as exc:
-            logger.debug(f"[PlanetUID] 名片背景下载失败: {exc}")
+    art = await _download_image(client, _background_url(index), "名片背景")
+    if art is not None:
+        return art
 
     background_id = _background_id(index)
     if background_id:
@@ -524,14 +534,15 @@ def _sender_has_avatar(ev: Event) -> bool:
     return isinstance(avatar, str) and bool(avatar)
 
 
-async def _fetch_portrait(ev: Event, role: Mapping[str, object]) -> Image.Image | None:
+async def _fetch_portrait(
+    client: httpx.AsyncClient,
+    ev: Event,
+    role: Mapping[str, object],
+) -> Image.Image | None:
     """优先用游戏内头像，取不到再退回 QQ 头像。"""
-    url = text_field(role, "avatar")
-    if url:
-        try:
-            return await get_pic(url)
-        except (httpx.HTTPError, OSError) as exc:
-            logger.debug(f"[PlanetUID] 游戏头像下载失败: {exc}")
+    pic = await _download_image(client, text_field(role, "avatar"), "游戏头像")
+    if pic is not None:
+        return pic
 
     if ev.bot_id == "onebot" and not _sender_has_avatar(ev):
         pic = await get_qq_avatar(ev.user_id)
@@ -544,14 +555,8 @@ async def _fetch_portrait(ev: Event, role: Mapping[str, object]) -> Image.Image 
         return None
 
 
-async def _fetch_npc_icon(url: str) -> Image.Image | None:
-    if not url:
-        return None
-    try:
-        return await get_pic(url)
-    except (httpx.HTTPError, OSError) as exc:
-        logger.debug(f"[PlanetUID] 友邻图标下载失败: {exc}")
-        return None
+async def _fetch_npc_icon(client: httpx.AsyncClient, url: str) -> Image.Image | None:
+    return await _download_image(client, url, "友邻图标")
 
 
 async def draw_role_card(
@@ -561,10 +566,11 @@ async def draw_role_card(
     index: Mapping[str, object],
 ) -> bytes:
     npcs = _npc_entries(index)
-    portrait, card_art, npc_icons = await asyncio.gather(
-        _fetch_portrait(ev, role),
-        _fetch_card_art(index),
-        asyncio.gather(*[_fetch_npc_icon(text_field(npc, "icon")) for npc in npcs]),
-    )
+    async with httpx.AsyncClient(timeout=15) as client:
+        portrait, card_art, npc_icons = await asyncio.gather(
+            _fetch_portrait(client, ev, role),
+            _fetch_card_art(client, index),
+            asyncio.gather(*[_fetch_npc_icon(client, text_field(npc, "icon")) for npc in npcs]),
+        )
     image = await asyncio.to_thread(_build_card, uid, role, index, portrait, list(npc_icons), card_art)
     return await convert_img(image)

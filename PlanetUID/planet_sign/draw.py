@@ -1,15 +1,18 @@
 from __future__ import annotations
 
+import io
 import asyncio
 
+import httpx
 from PIL import Image, ImageDraw
 
+from gsuid_core.logger import logger
 from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
-from gsuid_core.utils.image.image_tools import get_pic
 
 from .award import SignCard
 from .prize_card import soft_shape, draw_four_star, draw_prize_card
+from ..utils.const import GAME_NAME
 from ..planet_card.ui import (
     INK,
     GOLD,
@@ -119,7 +122,7 @@ def _draw_decor(draw: ImageDraw.ImageDraw) -> None:
     draw_four_star(draw, CARD_X + CARD_W + px(16), CARD_TOP + px(78), px(5), (255, 250, 228, 140))
 
 
-def _build(card: SignCard, icon: Image.Image) -> Image.Image:
+def _build(card: SignCard, icon: Image.Image | None) -> Image.Image:
     canvas = page_background(TOTAL_H, width=W)
     draw = ImageDraw.Draw(canvas)
 
@@ -154,7 +157,21 @@ def _build(card: SignCard, icon: Image.Image) -> Image.Image:
     return canvas.convert("RGB")
 
 
+async def _fetch_award_icon(url: str) -> Image.Image | None:
+    if not url:
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            resp = await client.get(url)
+            resp.raise_for_status()
+            with Image.open(io.BytesIO(resp.content)) as img:
+                return img.convert("RGBA")
+    except (httpx.HTTPError, OSError) as exc:
+        logger.debug(f"[{GAME_NAME}] [签到] 奖励图标下载失败: {exc}")
+        return None
+
+
 async def draw_sign_card(card: SignCard) -> bytes:
-    icon = await get_pic(card.award.icon)
+    icon = await _fetch_award_icon(card.award.icon)
     image = await asyncio.to_thread(_build, card, icon)
     return await convert_img(image)

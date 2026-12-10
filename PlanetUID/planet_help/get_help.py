@@ -13,8 +13,8 @@ from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
 from ..version import PlanetUID_version
-from ..utils.const import PLUGIN_NAME
-from ..utils.parse import list_field, text_field
+from ..utils.const import PREFIX, PLUGIN_NAME
+from ..utils.parse import bool_field, list_field, text_field
 
 ROOT = Path(__file__).parent
 ICON = Path(__file__).parent.parent.parent / "ICON.png"
@@ -78,6 +78,7 @@ class HelpEntry:
     name: str
     desc: str
     eg: str
+    need_admin: bool = False
 
 
 @dataclass(slots=True)
@@ -128,6 +129,7 @@ def _load_sections_sync() -> list[HelpSection]:
                 name=text_field(entry, "name"),
                 desc=text_field(entry, "desc"),
                 eg=text_field(entry, "eg"),
+                need_admin=bool_field(entry, "need_admin"),
             )
             for entry in list_field(block, "data")
             if isinstance(entry, Mapping)
@@ -292,6 +294,28 @@ def _draw_section(
         )
 
 
+def _command_text(raw: str) -> str:
+    if PREFIX and raw and not raw.startswith(PREFIX):
+        return f"{PREFIX}{raw}"
+    return raw
+
+
+def _draw_admin_badge(draw: ImageDraw.ImageDraw, right: int, y: int) -> None:
+    font = _font(11, 580)
+    text = "管理员"
+    width = int(draw.textlength(text, font=font)) + 14
+    height = 20
+    x = right - width
+    draw.rounded_rectangle(
+        (x, y, right, y + height),
+        radius=height // 2,
+        fill=(255, 244, 214),
+        outline=(214, 174, 108),
+        width=1,
+    )
+    draw.text((x + width / 2, y + height / 2), text, GOLD_TEXT, font, "mm")
+
+
 def _draw_card(
     img: Image.Image,
     draw: ImageDraw.ImageDraw,
@@ -303,12 +327,16 @@ def _draw_card(
     img.alpha_composite(_slice("item_card.png", CARD_W, CARD_H), (x, y))
     img.alpha_composite(_icon(entry.name, 62), (x + 20, y + (CARD_H - 62) // 2 - 1))
 
+    if entry.need_admin:
+        _draw_admin_badge(draw, x + CARD_W - 14, y + 12)
+
     text_x = x + 100
     max_w = CARD_W - 112
     name_font = _font(25, 620)
     hint_font = _font(15, 460)
-    draw.text((text_x, y + 46), _clip(draw, entry.name, name_font, max_w), INK, name_font, "lm")
-    hint = entry.eg or entry.desc
+    title = _command_text(entry.name)
+    draw.text((text_x, y + 46), _clip(draw, title, name_font, max_w), INK, name_font, "lm")
+    hint = _command_text(entry.eg) if entry.eg else entry.desc
     draw.text((text_x, y + 82), _clip(draw, hint, hint_font, max_w), INK_SOFT, hint_font, "lm")
 
 
@@ -332,8 +360,9 @@ def _draw_feature_item(
     max_w = ITEM_W - ITEM_TEXT_X - 4
     name_font = _font(ITEM_NAME_FONT, 620)
     hint_font = _font(ITEM_HINT_FONT, 460)
-    draw.text((text_x, y + ITEM_H // 2 - 14), _clip(draw, entry.name, name_font, max_w), INK, name_font, "lm")
-    hint = entry.eg or entry.desc
+    title = _command_text(entry.name)
+    draw.text((text_x, y + ITEM_H // 2 - 14), _clip(draw, title, name_font, max_w), INK, name_font, "lm")
+    hint = _command_text(entry.eg) if entry.eg else entry.desc
     draw.text((text_x, y + ITEM_H // 2 + 14), _clip(draw, hint, hint_font, max_w), INK_SOFT, hint_font, "lm")
 
 

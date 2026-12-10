@@ -4,10 +4,11 @@ from typing import TypedDict
 from datetime import datetime
 from collections.abc import Mapping
 
-import httpx2
+import httpx
 
 from gsuid_core.logger import logger
 from gsuid_core.models import Message
+from gsuid_core.server import on_core_shutdown
 
 from .const import PLUGIN_NAME
 from .parse import text_field
@@ -19,7 +20,7 @@ REDEEM_TITLE = "\n### 兑换码"
 REDEEM_FOOTER_TEXT = "兑换方式：【设置】-【账号】-【兑换码】"
 REDEEM_FOOTER = f"> {REDEEM_FOOTER_TEXT}"
 
-TIMEOUT = httpx2.Timeout(connect=5.0, read=8.0, write=5.0, pool=5.0)
+TIMEOUT = httpx.Timeout(connect=5.0, read=8.0, write=5.0, pool=5.0)
 HEADERS = {"User-Agent": f"{PLUGIN_NAME}/{PlanetUID_version}", "Accept": "application/json"}
 CACHE_TTL = 300.0
 
@@ -97,6 +98,26 @@ def active_codes(codes: list[RedeemCode], now: datetime | None = None) -> list[R
 
 _cache: tuple[float, list[RedeemCode]] | None = None
 _cache_lock = asyncio.Lock()
+_client: httpx.AsyncClient | None = None
+
+
+def _get_client() -> httpx.AsyncClient:
+    global _client
+    if _client is None or _client.is_closed:
+        _client = httpx.AsyncClient(timeout=TIMEOUT, headers=HEADERS, follow_redirects=False)
+    return _client
+
+
+@on_core_shutdown
+async def close_redeem_client() -> None:
+    global _client
+    client = _client
+    _client = None
+    if client is not None and not client.is_closed:
+        try:
+            await asyncio.wait_for(client.aclose(), timeout=5.0)
+        except asyncio.TimeoutError:
+            pass
 
 
 def _cached(now: float) -> list[RedeemCode] | None:
@@ -108,11 +129,13 @@ def _cached(now: float) -> list[RedeemCode] | None:
 
 async def _request() -> list[RedeemCode]:
     try:
-        async with httpx2.AsyncClient(timeout=TIMEOUT, headers=HEADERS, follow_redirects=True) as client:
-            response = await client.get(REDEEM_API)
-            response.raise_for_status()
-            raw = response.json()
-    except httpx2.HTTPError as error:
+        client = _get_client()
+        response = await client.get(REDEEM_API)
+        if response.is_redirect:
+            raise RedeemFetchError("接口返回了未预期的重定向")
+        response.raise_for_status()
+        raw = response.json()
+    except httpx.HTTPError as error:
         raise RedeemFetchError("接口暂时不可用") from error
     except ValueError as error:
         raise RedeemFetchError("接口返回的不是合法 JSON") from error

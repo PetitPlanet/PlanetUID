@@ -1,6 +1,7 @@
 from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.models import Event, Message
+from gsuid_core.utils.plugins_config.gs_config import bm_config
 
 from ..utils.redeem_code import (
     RedeemCode,
@@ -21,8 +22,16 @@ def _bot_id(ev: Event) -> str:
     return str(ev.real_bot_id or ev.bot_id)
 
 
+def _markdown_enabled(bot_id: str) -> bool:
+    cfg = bm_config.get_config("SendMDPlatform")
+    if cfg is None:
+        return False
+    platforms = cfg.data
+    return isinstance(platforms, list) and bot_id in platforms
+
+
 def build_redeem_message(bot_id: str, codes: list[RedeemCode]) -> Message:
-    if bot_id == PLATFORM_QQGROUP:
+    if bot_id == PLATFORM_QQGROUP and _markdown_enabled(bot_id):
         return Message(type="markdown", data=build_message(codes))
     if bot_id == PLATFORM_ONEBOT:
         return Message(type="node", data=build_forward_items(codes))

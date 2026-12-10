@@ -19,7 +19,6 @@ class SignAward:
 
 @dataclass(frozen=True, slots=True)
 class SignCard:
-
     uid: str
     award: SignAward
     signed_days: int
@@ -40,6 +39,10 @@ async def fetch_sign_card(uid: str, game_name: str, already: bool) -> SignCard |
         return None
 
     signed_days = number_field(info, "total_sign_day")
+    if signed_days <= 0:
+        logger.debug(f"[{GAME_NAME}] [签到] 已签到天数异常 ({signed_days})，不发结果卡")
+        return None
+
     sign_list = await mys_api.get_sign_list(uid, game_name)
     if not isinstance(sign_list, dict):
         logger.debug(f"[{GAME_NAME}] [签到] 取奖励列表失败: {sign_list}")
@@ -50,7 +53,8 @@ async def fetch_sign_card(uid: str, game_name: str, already: bool) -> SignCard |
         logger.debug(f"[{GAME_NAME}] [签到] 奖励列表为空，不发结果卡")
         return None
 
-    item = awards[min(signed_days - 1, len(awards) - 1)]
+    idx = max(0, min(signed_days - 1, len(awards) - 1))
+    item = awards[idx]
     award = SignAward(
         name=str(item.get("name") or "奖励"),
         cnt=number_field(item, "cnt") or 1,
