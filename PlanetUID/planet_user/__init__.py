@@ -64,6 +64,27 @@ async def switch_uid(bot: Bot, ev: Event) -> None:
     )
 
 
+@sv_planet_user.on_fullmatch(("查看", "查看uid", "查看UID", "我的uid"), block=True)
+async def show_uid(bot: Bot, ev: Event) -> None:
+    uids = await GsBind.get_uid_list_by_game(ev.user_id, ev.bot_id, GAME_KEY)
+    if not uids:
+        await bot.send(f"❌你还没有绑定{GAME_NAME}UID\n发送「pp绑定uid<你的UID>」完成绑定")
+        return
+
+    current = await select_default_uid(ev.user_id, ev.bot_id)
+
+    lines = [f"📋 [{GAME_NAME}] 已绑定 {len(uids)} 个UID"]
+    if len(uids) == 1:
+        lines.append(f"当前使用：{uids[0]}")
+    else:
+        for uid in uids:
+            mark = "▶" if uid == current else "　"
+            lines.append(f"{mark} {uid}")
+        lines.append("▶ 为当前使用，发送「pp切换uid<UID>」可切换")
+
+    await bot.send("\n".join(lines))
+
+
 @sv_planet_user.on_command(("删除uid", "解绑uid", "删除UID", "解绑", "删除"), block=True)
 async def delete_uid(bot: Bot, ev: Event) -> None:
     uid = ev.text.strip()
