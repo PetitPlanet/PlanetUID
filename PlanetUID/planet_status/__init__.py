@@ -1,4 +1,8 @@
-"""插件运行指标，注册进 Core「core信息」汇总卡。"""
+"""插件运行指标，注册进 Core「core信息」汇总卡。
+
+登录人数取自 core_mihoyo 的 GsUser（凭证统一存在那里），
+签到人数取自本插件的签到记录表。
+"""
 
 from pathlib import Path
 
@@ -16,17 +20,17 @@ ICON = Path(__file__).parent.parent.parent / "ICON.png"
 
 
 async def get_login_num() -> int:
-    """已登录人数：有 Cookie 且绑定了星布谷地 UID 的用户。"""
+    """登录人数：有星布谷地 UID 且有 Cookie 的账号去重数。"""
     return await PlanetStat.get_login_num()
 
 
 async def get_sign_num() -> int:
-    """今日签到人数：今天签到成功的 UID 去重数。"""
+    """今日签到：今天签到成功的 UID 去重数。"""
     return await PlanetSignRecord.count_today()
 
 
 async def get_auto_sign_num() -> int:
-    """开启自动签到人数：订阅了自动签到任务的 UID 去重数。"""
+    """开启自动签到：订阅了自动签到任务的 UID 去重数。"""
     subs = await gs_subscribe.get_subscribe(SIGN_TASK_NAME)
     if not subs:
         return 0

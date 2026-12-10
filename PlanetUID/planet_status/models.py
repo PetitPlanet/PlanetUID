@@ -14,13 +14,12 @@ class PlanetStat(BaseIDModel, table=True):
     @classmethod
     @with_read_session
     async def get_login_num(cls, session: AsyncSession) -> int:
-        """有 Cookie 且绑定了星布谷地 UID 的用户数。"""
+        """有星布谷地 UID 且有 Cookie 的账号去重数。"""
         stmt = (
-            select(func.count())
-            .select_from(GsUser)
-            .where(col(GsUser.cookie).is_not(None))
-            .where(col(GsUser.cookie) != "")
+            select(func.count(func.distinct(col(GsUser.pp_uid))))
             .where(col(GsUser.pp_uid).is_not(None))
             .where(col(GsUser.pp_uid) != "")
+            .where(col(GsUser.cookie).is_not(None))
+            .where(col(GsUser.cookie) != "")
         )
         return int((await session.execute(stmt)).scalar_one() or 0)

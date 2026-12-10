@@ -1,4 +1,7 @@
-"""签到记录表：每次签到成功写一条，统计只数这张表。"""
+"""本插件自己的表：签到记录。
+
+账号凭证统一存在 core_mihoyo 的表（GsUser）上，这里不重复存。
+"""
 
 from __future__ import annotations
 
@@ -21,6 +24,8 @@ def today() -> str:
 
 
 class PlanetSignRecord(BaseIDModel, table=True):
+    """签到成功记录：同一天同一 UID 只记一条。"""
+
     __table_args__ = {"extend_existing": True}
 
     uid: str = Field(title="星布谷地UID", index=True)
@@ -29,7 +34,6 @@ class PlanetSignRecord(BaseIDModel, table=True):
     @classmethod
     @with_session
     async def mark_signed(cls, session: AsyncSession, uid: str) -> None:
-        """同一天同一 UID 只记一条。"""
         day = today()
         exist = await cls._find(session, uid, day)
         if exist is None:
