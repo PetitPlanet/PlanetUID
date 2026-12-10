@@ -13,7 +13,7 @@ from gsuid_core.utils.fonts.fonts import core_font
 from gsuid_core.utils.image.convert import convert_img
 
 from ..version import PlanetUID_version
-from ..utils.const import PREFIX, PLUGIN_NAME
+from ..utils.const import PLUGIN_NAME
 from ..utils.parse import bool_field, list_field, text_field
 
 ROOT = Path(__file__).parent
@@ -294,12 +294,6 @@ def _draw_section(
         )
 
 
-def _command_text(raw: str) -> str:
-    if PREFIX and raw and not raw.startswith(PREFIX):
-        return f"{PREFIX}{raw}"
-    return raw
-
-
 def _draw_admin_badge(draw: ImageDraw.ImageDraw, right: int, y: int) -> None:
     font = _font(11, 580)
     text = "管理员"
@@ -334,9 +328,8 @@ def _draw_card(
     max_w = CARD_W - 112
     name_font = _font(25, 620)
     hint_font = _font(15, 460)
-    title = _command_text(entry.name)
-    draw.text((text_x, y + 46), _clip(draw, title, name_font, max_w), INK, name_font, "lm")
-    hint = _command_text(entry.eg) if entry.eg else entry.desc
+    draw.text((text_x, y + 46), _clip(draw, entry.name, name_font, max_w), INK, name_font, "lm")
+    hint = entry.eg or entry.desc
     draw.text((text_x, y + 82), _clip(draw, hint, hint_font, max_w), INK_SOFT, hint_font, "lm")
 
 
@@ -360,9 +353,8 @@ def _draw_feature_item(
     max_w = ITEM_W - ITEM_TEXT_X - 4
     name_font = _font(ITEM_NAME_FONT, 620)
     hint_font = _font(ITEM_HINT_FONT, 460)
-    title = _command_text(entry.name)
-    draw.text((text_x, y + ITEM_H // 2 - 14), _clip(draw, title, name_font, max_w), INK, name_font, "lm")
-    hint = _command_text(entry.eg) if entry.eg else entry.desc
+    draw.text((text_x, y + ITEM_H // 2 - 14), _clip(draw, entry.name, name_font, max_w), INK, name_font, "lm")
+    hint = entry.eg or entry.desc
     draw.text((text_x, y + ITEM_H // 2 + 14), _clip(draw, hint, hint_font, max_w), INK_SOFT, hint_font, "lm")
 
 
