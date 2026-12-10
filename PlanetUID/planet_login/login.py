@@ -105,11 +105,16 @@ def _pick_token(login_data: dict[str, object]) -> tuple[str, str, str] | None:
 
     stoken = ""
     for token in tokens:
-        if not isinstance(token, dict):
+        if not isinstance(token, dict) or "token" not in token:
             continue
-        if token["name"] in {"stoken", "stoken_v2"}:
-            stoken = str(token["token"])
-            break
+        # 米游社返回的是 token_type（1 = stoken），没有 name 字段
+        if "name" in token:
+            if token["name"] not in {"stoken", "stoken_v2"}:
+                continue
+        elif token["token_type"] != 1:
+            continue
+        stoken = str(token["token"])
+        break
     if not stoken and tokens:
         first = tokens[0]
         if isinstance(first, dict) and "token" in first:
