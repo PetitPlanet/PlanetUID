@@ -1,4 +1,4 @@
-from gsuid_core.utils.api.mys.api import ApiEndpoint
+from core_mihoyo.mys.api import ApiEndpoint
 
 # 星布谷地战绩 H5（act.mihoyo.com/app/hyg-game-record）使用的接口
 HYG_BASE = "https://api-takumi.mihoyo.com/event/game_record_hyg"

@@ -1,9 +1,8 @@
 from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
+from core_mihoyo.api import CK_HINT, GsUser, get_error
 from gsuid_core.logger import logger
 from gsuid_core.models import Event
-from gsuid_core.utils.error_reply import CK_HINT, get_error
-from gsuid_core.utils.database.models import GsUser
 
 from .draw_card import draw_role_card
 from ..utils.bind import select_default_uid

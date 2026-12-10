@@ -1,19 +1,16 @@
-from functools import partial
-
 from gsuid_core.sv import SV
 from gsuid_core.aps import scheduler
 from gsuid_core.bot import Bot
+from core_mihoyo.api import CK_HINT, GsUser, mys_api
 from gsuid_core.logger import logger
 from gsuid_core.models import Event
 from gsuid_core.subscribe import gs_subscribe
-from gsuid_core.utils.sign.sign import sign_in
-from gsuid_core.utils.api.mys_api import mys_api
-from gsuid_core.utils.error_reply import CK_HINT
-from gsuid_core.utils.database.models import GsUser
+from gsuid_core.utils.database.models import Subscribe
 
 from .draw import draw_sign_card
 from .award import fetch_sign_card
 from .record import SignRecord, fetch_sign_records
+from .core_sign import do_bbs_sign, do_game_sign
 from ..utils.bind import select_default_uid
 from .draw_record import draw_sign_records
 from ..utils.const import GAME_KEY, BIND_HINT, GAME_NAME
@@ -30,8 +27,6 @@ sv_planet_sign_record = SV("pp签到记录", priority=5)
 sv_planet_sign_config = SV("pp签到设置", priority=5)
 sv_planet_admin = SV("pp签到管理", pm=1)
 
-SIGN_AT = partial(sign_in, game_name=GAME_KEY)
-
 
 @sv_planet_sign.on_fullmatch("签到", block=True)
 async def planet_sign_in(bot: Bot, ev: Event) -> None:
@@ -46,16 +41,27 @@ async def planet_sign_in(bot: Bot, ev: Event) -> None:
         return
 
     logger.info(f"[{GAME_NAME}] [签到] 用户: {ev.user_id} UID: {uid}")
-    text = await sign_in(uid, GAME_KEY)
+    ok, text = await do_game_sign(uid)
+    extra = ""
+    if ok and PLANET_CONFIG.get_config("BbsSign").data:
+        _bbs_ok, bbs_msg = await do_bbs_sign(uid)
+        extra = f"\n{bbs_msg}"
+
     image = None
-    if text.startswith("✅"):
+    if ok:
         try:
             card = await fetch_sign_card(uid, GAME_KEY, "今日已签到" in text)
             if card is not None:
                 image = await draw_sign_card(card)
         except Exception as exc:
             logger.warning(f"[{GAME_NAME}] [签到] 结果卡绘制失败: {exc}")
-    await bot.send(image if image is not None else text)
+
+    if image is not None:
+        await bot.send(image)
+        if extra:
+            await bot.send(extra.strip())
+    else:
+        await bot.send(f"{text}{extra}")
 
 
 @sv_planet_sign_record.on_fullmatch(("签到记录", "签到历史"), block=True)
@@ -154,15 +160,40 @@ async def planet_sign_at_night(force: bool = False) -> None:
         logger.info(f"[{GAME_NAME}] [每日全部签到] 没有订阅, 跳过")
         return
 
-    priv_result, group_result = await gs_subscribe.muti_task(datas, SIGN_AT, "uid")
     report = PLANET_CONFIG.get_config("PrivateSignReport").data
+    auto_bbs = PLANET_CONFIG.get_config("AutoBbsSign").data
+    priv_result: dict[str, tuple[Subscribe, list[str]]] = {}
+    group_result: dict[str, list[tuple[bool, Subscribe, str]]] = {}
 
-    for priv in priv_result.values():
-        if report:
-            await priv["event"].send("\n".join(priv["im"]))
+    for data in datas:
+        uid = data.uid
+        if not uid:
+            continue
+        ok, im = await do_game_sign(uid)
+        if ok and auto_bbs:
+            _bbs_ok, bbs_msg = await do_bbs_sign(uid)
+            im = f"{im}\n{bbs_msg}"
 
-    for group in group_result.values():
-        im = f"✅{GAME_NAME}今日自动签到已完成！\n📝本群共签到成功{group['success']}人，共签到失败{group['fail']}人。"
-        await group["event"].send(im)
+        if data.user_type == "group":
+            key = f"{data.WS_BOT_ID}_{data.group_id}"
+            group_result.setdefault(key, []).append((ok, data, im))
+        else:
+            key = f"{data.WS_BOT_ID}_{data.user_id}"
+            if key not in priv_result:
+                priv_result[key] = (data, [])
+            priv_result[key][1].append(im)
+
+    if report:
+        for sub, lines in priv_result.values():
+            await sub.send("\n".join(lines))
+
+    for rows in group_result.values():
+        if not rows:
+            continue
+        sub = rows[0][1]
+        success = sum(1 for ok, _sub, _im in rows if ok)
+        fail = len(rows) - success
+        im = f"✅{GAME_NAME}今日自动签到已完成！\n📝本群共签到成功{success}人，共签到失败{fail}人。"
+        await sub.send(im)
 
     logger.info(f"[{GAME_NAME}] [每日全部签到] 群聊推送完成")

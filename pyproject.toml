@@ -3,3 +3,8 @@ name = "planetuid"
 version = "0.1.1"
 description = "一个适用于早柚核心星布谷地插件！"
 requires-python = ">=3.11"
+
+[tool.gsuid]
+require_plugins = [
+    { id = "core_mihoyo", min_version = "0.1.0", reason = "提供米游社 API、账号数据表与签到能力" },
+]

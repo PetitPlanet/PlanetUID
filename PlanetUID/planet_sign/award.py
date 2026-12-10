@@ -3,8 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from collections.abc import Mapping
 
+from core_mihoyo.api import mys_api
 from gsuid_core.logger import logger
-from gsuid_core.utils.api.mys_api import mys_api
 
 from ..utils.const import GAME_NAME
 from ..utils.parse import text_field, number_field

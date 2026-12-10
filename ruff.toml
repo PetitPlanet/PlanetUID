@@ -16,7 +16,7 @@ select = ["E", "F", "I", "W"]
 [lint.isort]
 combine-as-imports = true
 length-sort = true
-known-first-party = ["gsuid_core", "PlanetUID"]
+known-first-party = ["gsuid_core", "PlanetUID", "core_mihoyo"]
 section-order = [
     "future",
     "standard-library",

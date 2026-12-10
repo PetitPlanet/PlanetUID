@@ -1,7 +1,7 @@
 from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
+from core_mihoyo.api import GsBind
 from gsuid_core.models import Event
-from gsuid_core.utils.database.models import GsBind
 
 from ..utils.bind import UID_LENGTH, select_default_uid
 from ..utils.const import GAME_KEY, GAME_NAME

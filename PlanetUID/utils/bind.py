@@ -1,4 +1,4 @@
-from gsuid_core.utils.database.models import GsBind
+from core_mihoyo.api import GsBind
 
 from .const import GAME_KEY
 

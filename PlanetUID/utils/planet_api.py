@@ -1,8 +1,9 @@
 from typing import Dict, Union
 
-from gsuid_core.utils.api.mys import MysApi
+from core_mihoyo.api import MysApi
+from core_mihoyo.mys.api import ApiEndpoint
 
-from .api import HYG_INDEX, HYG_ROLE_INFO, ApiEndpoint
+from .api import HYG_INDEX, HYG_ROLE_INFO
 from .const import GAME_KEY
 
 

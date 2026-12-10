@@ -1,0 +1,52 @@
+"""签到记录表：每次签到成功写一条，统计只数这张表。"""
+
+from __future__ import annotations
+
+from typing import Optional
+from datetime import date
+
+from sqlmodel import Field, col, select
+from sqlalchemy import func
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from gsuid_core.utils.database.base_models import (
+    BaseIDModel,
+    with_session,
+    with_read_session,
+)
+
+
+def today() -> str:
+    return date.today().isoformat()
+
+
+class PlanetSignRecord(BaseIDModel, table=True):
+    __table_args__ = {"extend_existing": True}
+
+    uid: str = Field(title="星布谷地UID", index=True)
+    sign_date: str = Field(default_factory=today, title="签到日期", index=True)
+
+    @classmethod
+    @with_session
+    async def mark_signed(cls, session: AsyncSession, uid: str) -> None:
+        """同一天同一 UID 只记一条。"""
+        day = today()
+        exist = await cls._find(session, uid, day)
+        if exist is None:
+            session.add(cls(uid=uid, sign_date=day))
+
+    @classmethod
+    async def _find(
+        cls,
+        session: AsyncSession,
+        uid: str,
+        day: str,
+    ) -> Optional["PlanetSignRecord"]:
+        stmt = select(cls).where(col(cls.uid) == uid).where(col(cls.sign_date) == day)
+        return (await session.execute(stmt)).scalars().first()
+
+    @classmethod
+    @with_read_session
+    async def count_today(cls, session: AsyncSession) -> int:
+        stmt = select(func.count(func.distinct(col(cls.uid)))).where(col(cls.sign_date) == today())
+        return int((await session.execute(stmt)).scalar_one() or 0)

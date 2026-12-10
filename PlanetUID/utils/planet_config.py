@@ -16,13 +16,23 @@ CONFIG_DEFAULT: dict[str, GSC] = {
         data=(1, 23),
     ),
     "SchedSignin": GsBoolConfig(
-        "定时签到",
+        "自动签到",
         "开启后每晚按设定时间自动签到",
         True,
     ),
     "PrivateSignReport": GsBoolConfig(
         "签到私聊报告",
         "开启后给每位订阅者私聊推送签到结果",
+        False,
+    ),
+    "BbsSign": GsBoolConfig(
+        "社区签到",
+        "开启后手动签到时一并完成米游社社区签到",
+        False,
+    ),
+    "AutoBbsSign": GsBoolConfig(
+        "自动签到同时签到社区",
+        "开启后每晚自动签到时一并完成米游社社区签到",
         False,
     ),
 }
