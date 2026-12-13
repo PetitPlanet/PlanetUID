@@ -35,6 +35,11 @@ CONFIG_DEFAULT: dict[str, GSC] = {
         "开启后每晚自动签到时一并完成米游社社区签到",
         False,
     ),
+    "MarketBindCk": GsBoolConfig(
+        "菜市仅用绑定账号",
+        "开启后菜市只使用插件内绑定 UID 对应的 Cookie；关闭则使用所有已登录账号的 Cookie",
+        True,
+    ),
 }
 
 PLANET_CONFIG = StringConfig("PlanetUID", CONFIG_PATH, CONFIG_DEFAULT)

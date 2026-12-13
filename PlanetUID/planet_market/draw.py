@@ -45,7 +45,7 @@ def _quote(draw: ImageDraw.ImageDraw, x: int, y: int, quote: dict | None, color:
 
 
 def _build(data: dict[str, Any]) -> Image.Image:
-    crops = data["crops"]
+    crops = {item_id: crop for item_id, crop in data["crops"].items() if crop.get("min") or crop.get("max")}
     bottom = 254 + ROW * len(crops)
     image = page_background(bottom + 88 + FOOTER_H)
     draw = ImageDraw.Draw(image)

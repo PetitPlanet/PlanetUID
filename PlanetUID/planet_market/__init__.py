@@ -25,7 +25,22 @@ async def init_market() -> None:
     scheduler.add_job(refresh_market, "date", kwargs={"startup": True}, id="pp_market_init", replace_existing=True)
 
 
-@scheduler.scheduled_job("cron", minute=0, second=15, timezone="Asia/Shanghai", id="pp_market_hourly")
-@scheduler.scheduled_job("cron", hour="12,20", minute="5,10", second=15, timezone="Asia/Shanghai", id="pp_market_extra")
+@scheduler.scheduled_job(
+    "cron",
+    minute=0,
+    second=15,
+    timezone="Asia/Shanghai",
+    id="pp_market_hourly",
+    name="pp_market_hourly",
+)
+@scheduler.scheduled_job(
+    "cron",
+    hour="12,20",
+    minute="5,10",
+    second=15,
+    timezone="Asia/Shanghai",
+    id="pp_market_extra",
+    name="pp_market_extra",
+)
 async def collect_market() -> None:
     await refresh_market()

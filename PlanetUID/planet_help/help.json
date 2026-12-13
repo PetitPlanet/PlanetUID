@@ -104,6 +104,14 @@
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
+      },
+      {
+        "name": "菜市",
+        "desc": "查看当前菜市报价",
+        "eg": "",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
       }
     ]
   },

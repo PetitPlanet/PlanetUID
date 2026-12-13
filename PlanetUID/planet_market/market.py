@@ -10,7 +10,7 @@ import httpx
 from core_mihoyo.api import GsUser
 from gsuid_core.logger import logger
 
-from .api import HEADERS, MarketError, login, crop_list, crop_options, pick_account
+from .api import HEADERS, MarketError, login, crop_list, crop_options, pick_accounts
 from ..utils.parse import text_field, number_field
 from ..utils.resource.RESOURCE_PATH import MAIN_PATH
 
@@ -47,7 +47,11 @@ async def current_market() -> dict[str, Any] | None:
     except (OSError, ValueError):
         logger.warning("[星布谷地] 无法读取菜市存档")
         return None
-    return data if data.get("refreshEndTime", 0) > time.time() else None
+    if data.get("refreshEndTime", 0) <= time.time():
+        return None
+    if not any(crop.get("min") or crop.get("max") for crop in data["crops"].values()):
+        return None
+    return data
 
 
 async def _cache_icon(item_id: str, url: str) -> None:
@@ -75,8 +79,8 @@ def merge_crop(data: dict[str, Any], item_id: str, page: dict[str, Any]) -> str:
         data.update(batchId=batch, refreshEndTime=end)
 
     crop = data["crops"][item_id]
-    rows = {}
     icon = ""
+    best = {side: crop.get(side) for side in ("min", "max")}
     for entry in entries:
         if not isinstance(entry, dict):
             continue
@@ -92,25 +96,41 @@ def merge_crop(data: dict[str, Any], item_id: str, page: dict[str, Any]) -> str:
             continue
         icon = icon or text_field(item, "icon_url")
         code = text_field(entry, "visit_code")
-        if code or uid not in rows:
-            rows[uid] = {"price": price, "uid": uid, **({"code": code} if code else {})}
+        row = {"price": price, "uid": uid, **({"code": code} if code else {})}
+        # 同价优先星空码，条件相同则采用新采集的记录。
+        for side, sign in (("min", -1), ("max", 1)):
+            old = best[side]
+            if not old or (sign * price, bool(code)) >= (sign * old["price"], bool(old.get("code"))):
+                best[side] = row
 
-    # 同价优先星空码，条件相同则采用新采集的记录。
-    for side, sign in (("min", -1), ("max", 1)):
-        for row in rows.values():
-            old = crop.get(side)
-            if not old or (sign * row["price"], bool(row.get("code"))) >= (sign * old["price"], bool(old.get("code"))):
-                crop[side] = row
+    crop.update(best)
     data["updatedAt"] = int(time.time())
     return icon
 
 
-async def _collect(data: dict[str, Any], uid: str, cookie: str) -> None:
+async def _acquire() -> tuple[str, str] | None:
+    accounts = await pick_accounts(GsUser)
+    if not accounts:
+        logger.warning("[星布谷地] 菜市采集跳过：没有已登录的账号")
+        return None
     async with httpx.AsyncClient(timeout=15) as client:
-        token = await login(client, uid, cookie)
-        client.cookies.clear()
+        for uid, cookie in accounts:
+            try:
+                return uid, await login(client, uid, cookie)
+            except MarketError as exc:
+                logger.warning(f"[星布谷地] 菜市账号 {uid} 换票失败: {exc}")
+            except (httpx.HTTPError, ValueError) as exc:
+                logger.warning(f"[星布谷地] 菜市账号 {uid} 换票异常: {type(exc).__name__}")
+    return None
+
+
+async def _collect(data: dict[str, Any], uid: str, token: str) -> None:
+    async with httpx.AsyncClient(timeout=15) as client:
         client.headers.update({**HEADERS, "Cookie": f"e_hyg_token={token}"})
         options = await crop_options(client, uid)
+        if options:
+            for item_id in [key for key in data["crops"] if key not in options]:
+                del data["crops"][item_id]
         for item_id, name in options.items():
             data["crops"].setdefault(item_id, {"min": None, "max": None})["name"] = name
         for index, item_id in enumerate(options):
@@ -125,7 +145,7 @@ async def _collect(data: dict[str, Any], uid: str, cookie: str) -> None:
                 logger.warning("[星布谷地] 菜市登录失效或请求受限，停止本轮采集")
                 break
             except (httpx.HTTPError, ValueError, OSError, KeyError, TypeError) as exc:
-                logger.warning(f"[星布谷地] 菜市作物 {item_id} 更新失败: {type(exc).__name__}")
+                logger.warning(f"[星布谷地] 菜市作物 {item_id} 更新失败: {type(exc).__name__}: {exc}")
     await asyncio.to_thread(_save, STORE, json.dumps(data, ensure_ascii=False, indent=2).encode())
 
 
@@ -137,8 +157,9 @@ async def refresh_market(*, startup: bool = False) -> None:
             data = await asyncio.to_thread(_read)
             if startup and data.get("refreshEndTime", 0) > time.time():
                 return
-            account = await pick_account(GsUser)
-            if account:
-                await _collect(data, *account)
+            account = await _acquire()
+            if account is None:
+                return
+            await _collect(data, *account)
         except Exception as exc:
-            logger.warning(f"[星布谷地] 菜市采集失败: {type(exc).__name__}")
+            logger.warning(f"[星布谷地] 菜市采集失败: {type(exc).__name__}: {exc}")
