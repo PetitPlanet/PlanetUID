@@ -1,6 +1,7 @@
 """扫码登录 / 退出登录指令。
 
-流程与其它插件一致：先用 pp绑定uid 绑好 UID，再发 pp扫码登录 拿 Cookie。
+扫码、轮询、换取 Cookie 统一交给 core_mihoyo.qrcode_login；
+这里只负责传入 PlanetUID 的登录卡片、校验 UID 归属并保存凭证。
 """
 
 from __future__ import annotations
@@ -8,24 +9,15 @@ from __future__ import annotations
 import math
 import time
 import asyncio
-from collections.abc import Mapping
 
+from core_mihoyo.api import qrcode_login
 from gsuid_core.sv import SV
 from gsuid_core.bot import Bot
 from gsuid_core.logger import logger
 from gsuid_core.models import Event
 from gsuid_core.server import on_core_shutdown
 
-from .login import (
-    LoginStatus,
-    logout,
-    _pick_token,
-    save_cookie,
-    wait_confirm,
-    create_session,
-    build_full_cookie,
-    verify_uid_ownership,
-)
+from .login import parse_login_cookie, logout, save_cookie, verify_uid_ownership
 from ..utils.bind import select_default_uid
 from ..utils.const import PREFIX, BIND_HINT, GAME_NAME
 from .render_login import render_login_card
@@ -37,7 +29,7 @@ LOGOUT_CMD = ("退出登录", "退出登陆", "登出")
 
 QR_COOLDOWN_SECONDS = 5.0
 _MAX_COOLDOWN_ENTRIES = 512
-_ACTIVE_POLLS: dict[tuple[str, str], asyncio.Task[tuple[LoginStatus, Mapping[str, object] | None]]] = {}
+_ACTIVE_LOGINS: dict[tuple[str, str], asyncio.Task[str]] = {}
 _LAST_QR_AT: dict[tuple[str, str], float] = {}
 
 
@@ -51,7 +43,7 @@ def _prune_cooldowns(now: float) -> None:
 
 @on_core_shutdown
 async def _cleanup_login_sessions() -> None:
-    tasks = [task for task in _ACTIVE_POLLS.values() if not task.done()]
+    tasks = [task for task in _ACTIVE_LOGINS.values() if not task.done()]
     for task in tasks:
         task.cancel()
     if tasks:
@@ -59,7 +51,7 @@ async def _cleanup_login_sessions() -> None:
             await asyncio.wait_for(asyncio.gather(*tasks, return_exceptions=True), timeout=5.0)
         except asyncio.TimeoutError:
             pass
-    _ACTIVE_POLLS.clear()
+    _ACTIVE_LOGINS.clear()
     _LAST_QR_AT.clear()
 
 
@@ -84,47 +76,32 @@ async def send_login_qrcode(bot: Bot, ev: Event) -> None:
     _prune_cooldowns(now)
     _LAST_QR_AT[session_key] = now
 
-    old_task = _ACTIVE_POLLS.pop(session_key, None)
+    old_task = _ACTIVE_LOGINS.pop(session_key, None)
     if old_task is not None and not old_task.done():
         old_task.cancel()
         await asyncio.gather(old_task, return_exceptions=True)
 
-    session = await create_session()
-    if session is None:
-        await bot.send("二维码创建失败，请稍后再试")
-        return
-
-    await bot.send(await render_login_card(session.url))
-
-    async def _on_scanned() -> None:
-        await bot.send("已扫描，请在手机上确认登录")
-
-    poll_task = asyncio.create_task(wait_confirm(session, on_scanned=_on_scanned))
-    _ACTIVE_POLLS[session_key] = poll_task
+    login_task = asyncio.create_task(
+        qrcode_login(bot, ev, ev.user_id, render=render_login_card)
+    )
+    _ACTIVE_LOGINS[session_key] = login_task
     try:
-        status, login_data = await poll_task
+        cookie = await login_task
     except asyncio.CancelledError:
         logger.info(f"[{GAME_NAME}] [扫码登录] 旧登录轮询已取消 user={ev.user_id} uid={uid}")
         return
     finally:
-        if session_key in _ACTIVE_POLLS and _ACTIVE_POLLS[session_key] is poll_task:
-            _ACTIVE_POLLS.pop(session_key, None)
+        if session_key in _ACTIVE_LOGINS and _ACTIVE_LOGINS[session_key] is login_task:
+            _ACTIVE_LOGINS.pop(session_key, None)
 
-    if status == "expired" or login_data is None:
-        await bot.send(f"二维码已失效，请重新发送「{PREFIX}扫码登录」")
+    if not cookie:
         return
 
-    picked = _pick_token(login_data)
-    if picked is None:
+    parsed = parse_login_cookie(cookie)
+    if parsed is None:
         await bot.send("登录信息解析失败，请重试")
         return
-    account_id, stoken, mid = picked
-
-    built = await build_full_cookie(account_id, stoken, mid, session.device_id)
-    if built is None:
-        await bot.send("Cookie 换取失败，请重试")
-        return
-    cookie, app_cookie, account_id = built
+    account_id, app_cookie = parsed
 
     owned, err_msg = await verify_uid_ownership(account_id, cookie, uid)
     if not owned:
